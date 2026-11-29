@@ -1,0 +1,35 @@
+{
+  "id": "mono-simple",
+  "name": "Mono Simple",
+  "version": 1,
+  "defaultPrintMode": "mono",
+  "palette": {
+    "background": "#FFFFFF",
+    "text": "#000000",
+    "accent": "#555555",
+    "rule": "#777777"
+  },
+  "fonts": {
+    "heading": "Noto Sans JP",
+    "body": "Noto Sans JP",
+    "caption": "Noto Sans JP"
+  },
+  "sizesPt": {
+    "title": 26,
+    "heading": 16,
+    "body": 10,
+    "caption": 8,
+    "pageNumber": 8
+  },
+  "lineHeight": 1.45,
+  "safeMarginMm": 7,
+  "photo": {
+    "defaultFit": "cover",
+    "brightness": 0,
+    "contrast": 1
+  },
+  "decoration": {
+    "ruleWidthMm": 0.25,
+    "allowSolidDecorativeFill": false
+  }
+}

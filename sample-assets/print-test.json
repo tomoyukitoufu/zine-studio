@@ -1,0 +1,18 @@
+{
+  "labels": {
+    "title": "東京、光と影\nTokyo in Light",
+    "issue": "Camera Lens Talk  /  PRINT TEST",
+    "heading": "光と影  /  Light and shadow",
+    "colophon": "ZINE Studio by Camera Lens Talk\n印刷検証用サンプル / Print test edition",
+    "caption": "合成写真  /  Synthetic image study",
+    "caption1": "東京の街を歩く。 / A walk through Tokyo.",
+    "caption2": "光と影を記録する。 / Collecting light and shadows.",
+    "body": "東京の街を歩く。光と影を記録する。\nA walk through Tokyo, collecting light and shadows.\n\n印刷後、ページ番号と矢印の向きを確認する。\nAfter printing, check the page order and arrow direction."
+  },
+  "markers": {
+    "top": "↑ TOP",
+    "bottom": "↓ BOTTOM",
+    "grays": "GRAY SCALE  /  0–100%",
+    "ruler": "50 mm"
+  }
+}

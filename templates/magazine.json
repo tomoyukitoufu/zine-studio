@@ -1,0 +1,35 @@
+{
+  "id": "magazine",
+  "name": "Magazine",
+  "version": 1,
+  "defaultPrintMode": "color",
+  "palette": {
+    "background": "#FFFFFF",
+    "text": "#151515",
+    "accent": "#A33A28",
+    "rule": "#777777"
+  },
+  "fonts": {
+    "heading": "Noto Sans JP",
+    "body": "Noto Sans JP",
+    "caption": "Noto Sans JP"
+  },
+  "sizesPt": {
+    "title": 26,
+    "heading": 16,
+    "body": 10,
+    "caption": 8,
+    "pageNumber": 8
+  },
+  "lineHeight": 1.45,
+  "safeMarginMm": 7,
+  "photo": {
+    "defaultFit": "cover",
+    "brightness": 0,
+    "contrast": 1
+  },
+  "decoration": {
+    "ruleWidthMm": 0.25,
+    "allowSolidDecorativeFill": true
+  }
+}

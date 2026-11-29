@@ -1,0 +1,35 @@
+{
+  "id": "vintage-film",
+  "name": "Vintage Film",
+  "version": 1,
+  "defaultPrintMode": "color",
+  "palette": {
+    "background": "#FAF7EF",
+    "text": "#302B25",
+    "accent": "#795B40",
+    "rule": "#777777"
+  },
+  "fonts": {
+    "heading": "Noto Serif JP",
+    "body": "Noto Serif JP",
+    "caption": "Noto Sans JP"
+  },
+  "sizesPt": {
+    "title": 26,
+    "heading": 16,
+    "body": 10,
+    "caption": 8,
+    "pageNumber": 8
+  },
+  "lineHeight": 1.45,
+  "safeMarginMm": 7,
+  "photo": {
+    "defaultFit": "cover",
+    "brightness": 0,
+    "contrast": 1
+  },
+  "decoration": {
+    "ruleWidthMm": 0.25,
+    "allowSolidDecorativeFill": true
+  }
+}

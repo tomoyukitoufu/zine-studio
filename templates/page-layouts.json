@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "unit": "mm",
+  "origin": "top-left",
+  "page": {
+    "width": 148.5,
+    "height": 210,
+    "safeMargin": 7
+  },
+  "layouts": [
+    {
+      "id": "cover",
+      "name": "表紙",
+      "role": "cover",
+      "slots": [
+        {
+          "id": "title",
+          "kind": "text",
+          "x": 9,
+          "y": 9,
+          "w": 130.5,
+          "h": 29,
+          "style": "title",
+          "required": true
+        },
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 42,
+          "w": 130.5,
+          "h": 143,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "issue",
+          "kind": "text",
+          "x": 9,
+          "y": 189,
+          "w": 130.5,
+          "h": 12,
+          "style": "caption",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "single",
+      "name": "写真1枚",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 9,
+          "w": 130.5,
+          "h": 169,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption1",
+          "kind": "text",
+          "x": 9,
+          "y": 182,
+          "w": 130.5,
+          "h": 12,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "double",
+      "name": "写真2枚",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 9,
+          "w": 130.5,
+          "h": 79,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption1",
+          "kind": "text",
+          "x": 9,
+          "y": 90,
+          "w": 130.5,
+          "h": 7,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "photo2",
+          "kind": "image",
+          "x": 9,
+          "y": 101,
+          "w": 130.5,
+          "h": 79,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption2",
+          "kind": "text",
+          "x": 9,
+          "y": 183,
+          "w": 130.5,
+          "h": 10,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "quad",
+      "name": "写真4枚",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 9,
+          "w": 63.5,
+          "h": 84,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo2",
+          "kind": "image",
+          "x": 76,
+          "y": 9,
+          "w": 63.5,
+          "h": 84,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo3",
+          "kind": "image",
+          "x": 9,
+          "y": 98,
+          "w": 63.5,
+          "h": 84,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo4",
+          "kind": "image",
+          "x": 76,
+          "y": 98,
+          "w": 63.5,
+          "h": 84,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption",
+          "kind": "text",
+          "x": 9,
+          "y": 185,
+          "w": 130.5,
+          "h": 9,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "essay",
+      "name": "エッセイ",
+      "role": "body",
+      "slots": [
+        {
+          "id": "heading",
+          "kind": "text",
+          "x": 9,
+          "y": 9,
+          "w": 130.5,
+          "h": 25,
+          "style": "heading",
+          "required": false
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "x": 9,
+          "y": 39,
+          "w": 130.5,
+          "h": 155,
+          "style": "body",
+          "required": true
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "mixed",
+      "name": "写真＋文章",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 9,
+          "w": 130.5,
+          "h": 91,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "heading",
+          "kind": "text",
+          "x": 9,
+          "y": 105,
+          "w": 130.5,
+          "h": 18,
+          "style": "heading",
+          "required": false
+        },
+        {
+          "id": "body",
+          "kind": "text",
+          "x": 9,
+          "y": 128,
+          "w": 130.5,
+          "h": 66,
+          "style": "body",
+          "required": true
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "landscape",
+      "name": "横位置写真",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 48,
+          "w": 130.5,
+          "h": 87,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption1",
+          "kind": "text",
+          "x": 9,
+          "y": 140,
+          "w": 130.5,
+          "h": 20,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "ギャラリー",
+      "role": "body",
+      "slots": [
+        {
+          "id": "photo1",
+          "kind": "image",
+          "x": 9,
+          "y": 9,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo2",
+          "kind": "image",
+          "x": 76,
+          "y": 9,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo3",
+          "kind": "image",
+          "x": 9,
+          "y": 69,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo4",
+          "kind": "image",
+          "x": 76,
+          "y": 69,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo5",
+          "kind": "image",
+          "x": 9,
+          "y": 129,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "photo6",
+          "kind": "image",
+          "x": 76,
+          "y": 129,
+          "w": 63.5,
+          "h": 56,
+          "fit": "cover",
+          "required": true
+        },
+        {
+          "id": "caption",
+          "kind": "text",
+          "x": 9,
+          "y": 188,
+          "w": 130.5,
+          "h": 6,
+          "style": "caption",
+          "required": false
+        },
+        {
+          "id": "pageNumber",
+          "kind": "text",
+          "x": 65,
+          "y": 197,
+          "w": 18.5,
+          "h": 6,
+          "style": "pageNumber",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "name": "裏表紙",
+      "role": "back",
+      "slots": [
+        {
+          "id": "logo",
+          "kind": "image",
+          "x": 54,
+          "y": 72,
+          "w": 40.5,
+          "h": 30,
+          "fit": "contain",
+          "required": false
+        },
+        {
+          "id": "colophon",
+          "kind": "text",
+          "x": 9,
+          "y": 110,
+          "w": 130.5,
+          "h": 75,
+          "style": "caption",
+          "required": false
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,8 @@ import { luminance, normalizePhoto, preparePhoto } from './photo';
 import { samplePages, samplePhotos } from './sample';
 import { themes, type Theme } from './templates';
 import { wrapText } from './text';
+import { pageLayout, slotText, type Project } from './project';
+import { projectFont } from './project-font';
 import { markers } from '../sample-assets/print-test.json';
 
 const drift = .001;
@@ -54,10 +56,13 @@ function diagnostics(page: PDFPage, offset: number, number: number, total: numbe
   }
 }
 
-async function loadFont(pdf: PDFDocument, name: keyof typeof fontFiles) {
-  return pdf.embedFont(await readFile(`.fonts/print-${fontFiles[name]}`).catch(() => {
-    throw new Error('フォントがありません。npm run fonts を実行してください。');
-  }), { subset: false, customName: name === 'Noto Sans JP' ? 'ZNSANS+NotoSansJP-Regular' : 'ZSERIF+NotoSerifJP-Regular' });
+async function loadFont(pdf: PDFDocument, name: keyof typeof fontFiles, text?: string) {
+  const font = text === undefined
+    ? await readFile(`.fonts/print-${fontFiles[name]}`).catch(() => {
+      throw new Error('フォントがありません。npm run fonts を実行してください。');
+    })
+    : await projectFont(fontFiles[name], text);
+  return pdf.embedFont(font, { subset: false, customName: name === 'Noto Sans JP' ? 'ZNSANS+NotoSansJP-Regular' : 'ZSERIF+NotoSerifJP-Regular' });
 }
 
 export function textDraw(value: string, font: PDFFont, size: number, lineHeight: number,
@@ -80,34 +85,66 @@ const fontFor = (theme: Theme, style: keyof Theme['sizesPt']) => {
   return style === 'body' ? theme.fonts.body : theme.fonts.caption;
 };
 
-export async function generatePdf(options: Options, upload?: Buffer) {
+export type ProjectRender = {
+  project: Project;
+  readAsset: (id: string) => Promise<Buffer | undefined>;
+  previewSides?: number[][];
+  acceptWarnings?: boolean;
+};
+
+const normalizeCopy = (value: string) => value.normalize('NFC').replace(/\t/gu, ' ');
+
+export async function generatePdf(options: Options, upload?: Buffer, render?: ProjectRender) {
   const theme = themes.find(item => item.id === options.theme)!;
   const mono = options.mode === 'mono';
   const pdf = await PDFDocument.create();
-  pdf.setTitle('ZINE Studio — Print Test');
-  pdf.registerFontkit(fontkit);
-  const fonts = new Map<keyof typeof fontFiles, PDFFont>();
-  for (const name of new Set([...Object.values(theme.fonts), 'Noto Sans JP' as const])) {
-    fonts.set(name, await loadFont(pdf, name));
+  pdf.setTitle(render?.project.title.trim() || 'ZINE Studio — Print Test');
+  if (render) {
+    if (render.project.author.trim()) pdf.setAuthor(render.project.author.trim());
+    pdf.setLanguage(render.project.language);
   }
-  const photos = await samplePhotos();
+  pdf.registerFontkit(fontkit);
+
+  const sides = render?.previewSides ?? (options.format === 'booklet' ? impose(options.count)
+    : Array.from({ length: options.count }, (_, index) => [index + 1]));
+  const selected = new Set(sides.flat());
+  const sourcePages = render
+    ? render.project.pages.map((page, index) => ({
+      number: index + 1, layout: pageLayout(page), page,
+    })).filter(page => selected.has(page.number))
+    : samplePages(options.count);
+  const copy = render ? render.project.pages.flatMap((page, index) =>
+    selected.has(index + 1) ? pageLayout(page).slots.flatMap(slot =>
+      slot.kind === 'text' ? [normalizeCopy(slotText(render.project, page, slot, index + 1))] : []) : []).join('\n') : undefined;
+
+  const fonts = new Map<keyof typeof fontFiles, PDFFont>();
+  for (const name of new Set(Object.values(theme.fonts))) fonts.set(name, await loadFont(pdf, name, copy));
+
+  const photos = render ? undefined : await samplePhotos();
   const local = upload ? await normalizePhoto(upload) : undefined;
+  let decoded: { id: string; photo: Awaited<ReturnType<typeof normalizePhoto>> } | undefined;
   const warnings = new Set<string>();
+  const errors: string[] = [];
   const imageCache = new Map<string, { image: PDFImage; box: Awaited<ReturnType<typeof preparePhoto>> }>();
-  const model: Draw[][] = [];
-  for (const { number, layout, labels } of samplePages(options.count)) {
+  const model = new Map<number, Draw[]>();
+  for (const sourcePage of sourcePages) {
+    const { number, layout } = sourcePage;
     const commands: Draw[] = [];
-    model.push(commands);
+    model.set(number, commands);
     for (const slot of layout.slots) {
       try {
         if (slot.kind === 'text') {
-          const value = slot.style === 'pageNumber' ? String(number) : labels[slot.id];
-          if (!value) {
+          const value = render && 'page' in sourcePage
+            ? normalizeCopy(slotText(render.project, sourcePage.page, slot, number))
+            : slot.style === 'pageNumber' ? String(number) : 'labels' in sourcePage ? sourcePage.labels[slot.id] : '';
+          if (!value?.trim()) {
             if (slot.required) throw new Error('文章がありません。');
             continue;
           }
           const isHeading = slot.style === 'heading' || slot.style === 'title';
-          commands.push(textDraw(value, fonts.get(fontFor(theme, slot.style))!, theme.sizesPt[slot.style],
+          const stored = 'page' in sourcePage ? sourcePage.page.content[slot.id] : undefined;
+          const size = slot.style !== 'pageNumber' && stored?.kind === 'text' ? stored.size : undefined;
+          commands.push(textDraw(value, fonts.get(fontFor(theme, slot.style))!, size ?? theme.sizesPt[slot.style],
             theme.lineHeight, slot, mono ? black : ink(isHeading ? theme.palette.accent : theme.palette.text, false),
             slot.style === 'pageNumber'));
           if (isHeading) {
@@ -122,21 +159,32 @@ export async function generatePdf(options: Options, upload?: Buffer) {
           }
           continue;
         }
-        const sourceIndex = slot.id === 'logo' ? 2 : (Number(slot.id.slice(-1)) - 1 + number - 1) % photos.length;
+        const stored = 'page' in sourcePage ? sourcePage.page.content[slot.id] : undefined;
+        const sourceIndex = slot.id === 'logo' ? 2 : (Number(slot.id.slice(-1)) + number - 2) % 3;
         const useLocal = !!local && number === 1 && slot.id === 'photo1';
-        const source = useLocal ? local! : photos[sourceIndex];
-        if (!source) {
+        const asset = stored?.kind === 'image' ? stored.assetId : undefined;
+        if (render && !asset) {
           if (slot.required) throw new Error('画像素材がありません。');
           continue;
         }
-        const crop = useLocal ? { fit: options.fit ?? theme.photo.defaultFit,
-          focalX: options.focalX, focalY: options.focalY, zoom: options.zoom }
+        const crop = stored?.kind === 'image' ? stored.crop : useLocal
+          ? { fit: options.fit ?? theme.photo.defaultFit, focalX: options.focalX, focalY: options.focalY, zoom: options.zoom }
           : { fit: slot.fit, focalX: .5, focalY: .5, zoom: 1 };
         const brightness = options.brightness ?? theme.photo.brightness;
         const contrast = options.contrast ?? theme.photo.contrast;
-        const key = JSON.stringify([useLocal ? 'local' : sourceIndex, slot.w, slot.h, crop]);
+        const key = JSON.stringify([asset ?? (useLocal ? 'local' : sourceIndex), slot.w, slot.h, crop]);
         let embedded = imageCache.get(key);
         if (!embedded) {
+          let source = useLocal ? local : photos?.[sourceIndex];
+          if (render && asset) {
+            if (decoded?.id !== asset) {
+              const original = await render.readAsset(asset);
+              if (!original) throw new Error('選択した画像素材がありません。');
+              decoded = { id: asset, photo: await normalizePhoto(original) };
+            }
+            source = decoded.photo;
+          }
+          if (!source) throw new Error('画像素材がありません。');
           const box = await preparePhoto(source, slot.w, slot.h, crop, mono, brightness, contrast);
           embedded = { box, image: await pdf.embedJpg(box.bytes) };
           imageCache.set(key, embedded);
@@ -146,24 +194,30 @@ export async function generatePdf(options: Options, upload?: Buffer) {
         commands.push((page, offset) => page.drawImage(image,
           rect(offset, { x: slot.x + box.x, y: slot.y + box.y, w: box.w, h: box.h })));
       } catch (error) {
-        throw new Error(`${number}ページ ${slot.id}：${error instanceof Error ? error.message : String(error)}`);
+        const message = `${number}ページ ${slot.id}：${error instanceof Error ? error.message : String(error)}`;
+        if (!render) throw new Error(message);
+        errors.push(message);
+        if (render.previewSides) commands.push((page, offset) => page.drawRectangle({
+          ...rect(offset, slot), color: grayscale(.96), borderColor: grayscale(.75), borderWidth: .5,
+        }));
       }
     }
   }
 
-  const booklet = options.format === 'booklet';
-  const sides = booklet ? impose(options.count) : model.map((_, index) => [index + 1]);
+  if (render && !render.previewSides && (errors.length || (warnings.size && !render.acceptWarnings))) {
+    return { bytes: new Uint8Array(), warnings: [...warnings], errors };
+  }
   for (const side of sides) {
     const page = pdf.addPage([pt(pageSize.width * side.length), pt(pageSize.height)]);
     side.forEach((number, column) => {
       const offset = column * pageSize.width;
       page.drawRectangle({ ...rect(offset, { x: 0, y: 0, w: pageSize.width, h: pageSize.height }),
         color: mono ? white : ink(theme.palette.background, false) });
-      model[number - 1].forEach(draw => draw(page, offset));
-      diagnostics(page, offset, number, options.count, fonts.get('Noto Sans JP')!);
+      model.get(number)!.forEach(draw => draw(page, offset));
+      if (!render) diagnostics(page, offset, number, options.count, fonts.get('Noto Sans JP')!);
     });
   }
   const bytes = await pdf.save();
   if (bytes.length > 10_000_000) warnings.add('PDFが容量目標の10 MBを超えています。');
-  return { bytes, warnings: [...warnings] };
+  return { bytes, warnings: [...warnings], errors };
 }

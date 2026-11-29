@@ -1,0 +1,59 @@
+.zine-editor { max-width: 1510px; margin: auto; padding: clamp(1rem, 3vw, 2.5rem); }
+.editor-header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .75rem; border-bottom: 1px solid #a7aa9b; padding-bottom: 1.1rem; }
+.editor-header h1 { font-size: clamp(2.65rem, 6vw, 4.8rem); }
+.editor-header > p { overflow-wrap: anywhere; }
+.muted { color: #57594e; font-weight: 400; }
+.editor-settings { margin: 1rem 0 1.2rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; min-width: 0; }
+.editor-settings legend { margin-bottom: .45rem; }
+.editor-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(245px, 300px); align-items: start; gap: 1rem; }
+.editor-card { background: #faf9f5; border: 1px solid #dcd9d1; border-radius: .6rem; padding: 1rem; min-width: 0; }
+.editor-card h2 { margin-bottom: .8rem; }
+.editor-stack { display: grid; gap: .7rem; min-width: 0; }
+.editor-preview-settings { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: .8rem; }
+.editor-preview-settings > details { flex-basis: 100%; }
+.editor-preview-settings > details p { margin-top: .4rem; }
+.zine-editor input:not([type="file"], [type="checkbox"], [type="range"]), .zine-editor textarea {
+  display: block; width: 100%; min-width: 0; margin-top: .4rem; border: 1px solid #a7aa9b;
+  border-radius: .4rem; padding: .55rem; background: #fff; font: inherit; font-weight: 400;
+}
+.zine-editor textarea { resize: vertical; }
+.zine-editor .check { display: flex; align-items: center; gap: .45rem; font-weight: 500; }
+.zine-editor input[type=checkbox] { accent-color: #304d40; }
+.zine-editor button, .editor-download { border: 1px solid #a7aa9b; border-radius: .4rem; padding: .42rem .6rem; cursor: pointer; }
+.zine-editor button:disabled { cursor: default; }
+.zine-editor .editor-primary, .editor-download { background: #304d40; color: #fff; border-color: #304d40; font-weight: 650; }
+.editor-pages ol { display: grid; gap: .3rem; }
+.editor-pages ol button { width: 100%; text-align: left; border-color: transparent; }
+.editor-pages button[aria-current] { background: #dce7de; border-color: #304d40; }
+.editor-pages button span { color: #425b4e; display: inline-block; width: 1.65rem; font-variant-numeric: tabular-nums; }
+.editor-actions { margin-top: .65rem; display: flex; gap: .35rem; }
+.editor-actions button { font-size: .875rem; flex: 1; }
+.editor-empty { min-height: 18rem; background: #e1e3da; display: grid; place-items: center; padding: 1rem; text-align: center; }
+.editor-preview iframe { height: min(65vh, 660px); min-height: 320px; }
+.editor-result { font-size: .875rem; display: flex; gap: .7rem; margin-top: .45rem; }
+.editor-result a { text-decoration: underline; }
+.editor-output, .editor-library { border-top: 1px solid #dcd9d1; margin-top: 1rem; padding-top: .9rem; }
+.editor-output .check { margin-bottom: .6rem; }
+.editor-download { display: inline-block; }
+.editor-error, .editor-warning { margin-top: .65rem; border-radius: .35rem; padding: .55rem .8rem; font-size: .95rem; white-space: pre-line; overflow-wrap: anywhere; }
+.editor-error { background: #fbe8e5; color: #802721; }
+.editor-warning { background: #fbefcf; color: #604510; }
+.editor-alerts ul { list-style: disc; padding-left: 1.2rem; }
+.slot-editor { border: 1px solid #dbd9d0; border-radius: .4rem; padding: .6rem; min-width: 0; }
+.slot-editor legend, .editor-library legend { font-size: .95rem; margin-bottom: .2rem; padding: 0 .25rem; }
+.slot-editor label + label { margin-top: .5rem; }
+.asset-line { display: flex; gap: .55rem; align-items: center; margin-top: .65rem; font-size: .875rem; }
+.asset-line img { width: 3rem; height: 2.4rem; object-fit: contain; background: white; border: 1px solid #dbd9d0; }
+.asset-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.asset-line small { display: block; }
+.zine-editor footer { color: #55594e; margin-top: 1rem; font-size: .875rem; }
+@media (max-width: 1080px) {
+  .editor-grid { grid-template-columns: 9.5rem minmax(0, 1fr); }
+  .editor-details { grid-column: 2; }
+}
+@media (max-width: 650px) {
+  .editor-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .editor-details { grid-column: 1; grid-row: 2; }
+  .editor-pages ol { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
+}

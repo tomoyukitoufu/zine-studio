@@ -13,22 +13,45 @@ export function wrapText(input: string, font: PDFFont, size: number, width: numb
         throw new Error(`フォントで表示できない文字があります（${character}）。`);
       }
     }
-    let remaining = paragraph.trim();
+    const text = paragraph.trim();
+    const letters = Array.from(graphemes.segment(text), segment => segment.index);
+    const wordStarts = new Set(Array.from(words.segment(text), segment => segment.index));
+    letters.push(text.length);
     const lines: string[] = [];
-    while (font.widthOfTextAtSize(remaining, size) > width) {
-      const boundaries = Array.from(words.segment(remaining), word => word.index).slice(1);
-      const fallback = Array.from(graphemes.segment(remaining), letter => letter.index).slice(1);
-      const choose = (positions: number[]) => positions.reverse().find(index => {
-        const first = remaining.slice(0, index).trimEnd();
-        const next = remaining.slice(index).trimStart();
-        return first && !noEnd.test(first) && !noStart.test(next)
-          && font.widthOfTextAtSize(first, size) <= width;
-      });
-      const index = choose(boundaries) ?? choose(fallback);
-      if (index === undefined) throw new Error('文字を枠の幅に収められません。');
-      lines.push(remaining.slice(0, index).trimEnd());
-      remaining = remaining.slice(index).trimStart();
+    let start = 0;
+    while (start < letters.length - 1) {
+      const left = letters[start];
+      let low = start;
+      let high = letters.length - 1;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        const line = text.slice(left, letters[mid]).trimEnd();
+        if (font.widthOfTextAtSize(line, size) <= width) low = mid;
+        else high = mid - 1;
+      }
+      if (low === letters.length - 1) {
+        lines.push(text.slice(left));
+        break;
+      }
+      let wordBreak = -1;
+      let letterBreak = -1;
+      for (let limit = low; limit > start; limit--) {
+        const end = letters[limit];
+        const first = text.slice(left, end).trimEnd();
+        const next = text.slice(end).trimStart();
+        if (!first || noEnd.test(first) || noStart.test(next)) continue;
+        if (letterBreak < 0) letterBreak = limit;
+        if (wordStarts.has(end)) {
+          wordBreak = limit;
+          break;
+        }
+      }
+      const end = wordBreak < 0 ? letterBreak : wordBreak;
+      if (end <= start) throw new Error('文字を枠の幅に収められません。');
+      lines.push(text.slice(left, letters[end]).trimEnd());
+      start = end;
+      while (start < letters.length - 1 && !text.slice(letters[start], letters[start + 1]).trim()) start++;
     }
-    return [...lines, remaining];
+    return lines.length ? lines : [''];
   });
 }

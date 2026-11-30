@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { hosted } from '../../lib/hosted';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { cloudConfigured, supabaseBrowser } from '../../lib/supabase';
@@ -45,6 +46,6 @@ export default function LoginPage() {
       </fieldset>
     </form> : <p>READMEの「Phase 3 のセットアップ」に沿ってSupabaseの接続設定を入力してください。</p>}
     {error && <p className="cloud-error" role="alert">{error}</p>}
-    <Link href="/projects/local">ローカルで編集する</Link>
+    {!hosted && <Link href="/projects/local">ローカルで編集する</Link>}
   </main>;
 }

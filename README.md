@@ -10,11 +10,10 @@ AGENTS.md → REQUIREMENTS.md → DESIGN_SYSTEM.md → SCREEN_SPEC.md → PDF_SP
 
 ## Phase 1 のローカル起動
 
-Node.js 22以降、npm、curl、Python 3、FontTools を使用します。初回の依存関係とフォント取得にはネット接続が必要です。以降はローカルで生成できます。
+Node.js 22以降、npm、curlを使用します。初回の依存関係とフォント取得にはネット接続が必要です。以降はローカルで生成できます。
 
 ```sh
 npm ci
-python3 -m pip install fonttools
 npm run fonts
 npm run dev
 ```
@@ -64,13 +63,13 @@ npm run build
 3. プレビューの表示を単ページ、見開き、印刷用の面付けから選び、「プレビューを更新」を押します。
 4. 「書き出し」でPDF形式と出力色を選び、「チェックしてPDFを生成」を押します。必須素材の不足、文字の溢れ・未対応文字は修正が必要です。低解像度などの警告を確認した場合は「警告を了承してPDFを生成」で出力できます。
 
-編集中の冊子と素材はブラウザーのタブ内で一時保持します。PDF生成時に使用する画像のみローカルのNext.jsサーバーへ渡し、メモリー内で処理します。編集内容はタブの再読み込みで消えます。出力前にタブを閉じないでください。編集文のPDF生成には `pyftsubset` コマンドと `npm run fonts` で準備した通常書体が必要です。
+編集中の冊子と素材はブラウザーのタブ内で一時保持します。PDF生成時に使用する画像のみローカルのNext.jsサーバーへ渡し、メモリー内で処理します。編集内容はタブの再読み込みで消えます。出力前にタブを閉じないでください。編集文のPDF生成には `npm run fonts` で準備した通常書体が必要です。
 
 印刷検証用の `/prototype` と `npm run pdf` は引き続き利用できます。ユーザー報告により、Phase 1の8ページテスト冊子は自宅とコンビニで問題なく印刷できたことを確認しています。
 
 ## Phase 3 のセットアップ（クラウド保存）
 
-一度だけ、ご自身のSupabaseプロジェクトに初期設定を入れます。すでにローカル編集を起動できている場合、Node.jsとFontToolsの再インストールは不要です。
+一度だけ、ご自身のSupabaseプロジェクトに初期設定を入れます。すでにローカル編集を起動できている場合、Node.jsの再インストールは不要です。
 
 1. GitHubの最新版をMacの `zine-studio` フォルダーに取得し、依存関係を更新します。
 
@@ -108,3 +107,15 @@ Supabase CLIとDockerで分離したローカルスタックを起動します�
 - **Web雑誌 · 見開きHTML** — 表紙 → 2–3、4–5… → 裏表紙の順でめくれます。読者は単ページと見開きを切り替えられます。「Web雑誌（HTML）を保存」で写真入りのHTMLを1ファイル取得し、そのままブラウザーで開けます。URLで配布する場合は、このHTMLを任意の静的ホスティングに配置してください。
 
 公開用HTMLには冊子のページ画像と各ページの文章が含まれます。書き出し操作でサイトに公開されることはありません。
+
+## Phase 4 のVercelデプロイ
+
+1. [Vercel](https://vercel.com/) のプロジェクトでGitHubの `tomoyukitoufu/zine-studio` をインポートします。Framework Presetは **Next.js**、Node.jsは **22.x以降**を選びます。ルートディレクトリはリポジトリの直下です。
+2. VercelのEnvironment Variablesに、Phase 3でMacに入れた同じ `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を登録します。Vercelのシステム環境変数 `VERCEL` を有効にし、公開版での判定に使います。既存のSupabaseにPhase 3のSQLを適用済みであれば、その設定を使用します。
+3. デプロイします。`vercel.json` のビルド手順がフォントを取得してからNext.jsをビルドします。Vercelのビルド設定を上書きする場合は、Build Commandに `npm run fonts && npm run build` を指定します。
+4. VercelのURLでログインし、写真を入れた冊子の保存、再読込、閲覧用PDF、印刷用PDF、Stories用ZIP、Web雑誌を確認します。公開版では追加した写真を「保存」してからプレビューや書き出しを行います。写真は非公開のSupabase Storageから所有者の権限で取得します。
+5. シークレットウィンドウと別のテストアカウントで、ログイン前や別アカウントから保存済みの冊子・写真を取得できないことを確認します。コンビニで、デプロイ先から出力したA4横の印刷PDFのページ順、上下、折り位置、余白、暗部と文字を確認します。
+
+スマホで編集するときは「ページ」「編集」「プレビュー・書き出し」で表示を切り替えます。Vercelのプランは運営目的に合わせて選んでください。Hobbyの利用条件を確認し、商用利用ならProなど対象のプランを選択します。 [Vercelの利用ガイドライン](https://vercel.com/docs/limits/fair-use-guidelines)
+
+写真はSupabaseへ直接保存し、PDFはストリーミングで返します。Vercelには関数の実行時間などの制限があるため、利用するプランで想定する最大の冊子を試してください。 [Vercelのリクエストサイズとストリーミング](https://vercel.com/kb/guide/how-to-bypass-vercel-body-size-limit-serverless-functions)

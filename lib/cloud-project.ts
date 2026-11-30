@@ -16,7 +16,7 @@ const bookSchema = z.object({
 
 export type SavedAsset = z.infer<typeof savedAssetSchema>;
 export type SavedBook = z.infer<typeof bookSchema>;
-export type UploadPhoto = { id: string; file: File; width: number; height: number };
+export type UploadPhoto = { id: string; file?: File; width: number; height: number };
 export type LibraryItem = {
   id: string; title: string; page_count: number; updated_at: string;
   revision: number; deleting: boolean; cover_path: string | null; coverUrl?: string;
@@ -105,17 +105,19 @@ export async function saveBook(client: SupabaseClient, owner: string, id: string
         assets.push(saved);
         continue;
       }
-      if (!photo.file.size || photo.file.size > maxPhotoBytes) {
+      const file = photo.file;
+      if (!file) throw new Error('写真の保存版が見つかりません。一覧から開き直してください。');
+      if (!file.size || file.size > maxPhotoBytes) {
         throw new Error('写真は1枚20 MB以下にしてください。');
       }
-      const mime = await photoMime(photo.file);
+      const mime = await photoMime(file);
       const assetId = crypto.randomUUID();
       const path = `${owner}/${id}/${assetId}.${extensions[mime]}`;
       attempted.push(path);
-      const { error } = await client.storage.from(bucket).upload(path, photo.file, { contentType: mime, upsert: false });
-      if (error) throw new Error(`写真「${photo.file.name}」をアップロードできません。接続を確認してください。`, { cause: error });
-      assets.push({ id: assetId, clientId: photo.id, path, mime, name: photo.file.name.slice(0, 220),
-        width: photo.width, height: photo.height, bytes: photo.file.size });
+      const { error } = await client.storage.from(bucket).upload(path, file, { contentType: mime, upsert: false });
+      if (error) throw new Error(`写真「${file.name}」をアップロードできません。接続を確認してください。`, { cause: error });
+      assets.push({ id: assetId, clientId: photo.id, path, mime, name: file.name.slice(0, 220),
+        width: photo.width, height: photo.height, bytes: file.size });
     }
     const next = await writeBook(client, id, revision, cleaned, assets);
     return { revision: next, assets };

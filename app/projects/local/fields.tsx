@@ -1,8 +1,24 @@
 import Image from 'next/image';
+import { useRef, useState } from 'react';
 import { maxText, type SlotContent } from '../../../lib/project';
 import type { Slot } from '../../../lib/templates';
 
-export type Asset = { id: string; file: File; url: string; width: number; height: number };
+export type Asset = {
+  id: string; name: string; file?: File; url?: string; width: number; height: number;
+  renewUrl?: () => Promise<string | undefined>;
+};
+
+export function AssetThumbnail({ asset }: { asset: Asset }) {
+  const [replacement, setReplacement] = useState<string>();
+  const renewed = useRef(false);
+  const src = replacement ?? asset.url;
+  if (!src) return null;
+  return <Image src={src} alt="" width={64} height={48} unoptimized onError={() => {
+    if (!asset.renewUrl || renewed.current) return;
+    renewed.current = true;
+    void asset.renewUrl().then(setReplacement).catch(() => {});
+  }} />;
+}
 
 export const slotNames: Record<string, string> = {
   title: 'タイトル', subtitle: 'サブタイトル', issue: '号数', heading: '見出し', body: '本文', caption: 'キャプション',
@@ -30,12 +46,12 @@ export function ImageSlot({ slot, content, assets, onChange }: ImageSlotProps) {
       <select value={stored?.assetId ?? ''} onChange={event => onChange(event.target.value
         ? { kind: 'image', assetId: event.target.value, crop } : undefined)}>
         <option value="">選択してください</option>
-        {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.file.name}</option>)}
+        {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
       </select>
     </label>
     {asset && <div className="asset-line">
-      <Image src={asset.url} alt="" width={64} height={48} unoptimized />
-      <span>{asset.file.name}<small>{asset.width} × {asset.height} px</small></span>
+      <AssetThumbnail key={asset.id} asset={asset} />
+      <span>{asset.name}<small>{asset.width} × {asset.height} px</small></span>
     </div>}
     {stored && <div className="editor-stack">
       <label>配置<select value={crop.fit} onChange={event => onChange({

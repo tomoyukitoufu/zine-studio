@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { hosted } from '../../lib/hosted';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { deleteBook, duplicateBook, listBooks, type LibraryItem } from '../../lib/cloud-project';
@@ -81,7 +82,7 @@ function Library({ client, user }: CloudSession) {
         </div>
       </li>)}
     </ul>
-    <Link href="/projects/local">ローカル編集を開く</Link>
+    {!hosted && <Link href="/projects/local">ローカル編集を開く</Link>}
   </main>;
 }
 

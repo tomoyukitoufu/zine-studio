@@ -1,13 +1,13 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { impose, pageCounts, type PageCount } from '../../../lib/geometry';
 import { assetIds, createPage, createProject, documentFilename, facingPages, maxPhotoBytes, maxPhotos,
   pageLayout, slotText, type ExportFormat, type Project, type SlotContent } from '../../../lib/project';
+import { readPdfStream } from '../../../lib/pdf-response';
 import { catalog, themes, type Slot } from '../../../lib/templates';
-import { ImageSlot, TextSlot, type Asset } from './fields';
+import { AssetThumbnail, ImageSlot, TextSlot, type Asset } from './fields';
 import { EditionPreview, type EditionMedia } from './edition-preview';
 
 type View = 'single' | 'spread' | 'imposed';
@@ -17,7 +17,16 @@ type Result = {
 };
 const bodyLayouts = catalog.layouts.filter(layout => layout.role === 'body');
 
-type CloudDraft = { initial: Project; photos: Asset[]; save: (project: Project, photos: Asset[]) => Promise<string | undefined> };
+type CloudDraft = {
+  initial: Project;
+  photos: Asset[];
+  save: (project: Project, photos: Asset[]) => Promise<string | undefined>;
+  remote?: { projectId: string; revision: number; assetIds: Set<string>; getToken: () => Promise<string | undefined> };
+};
+
+const mobilePanels = [
+  ['pages', 'ページ'], ['details', '編集'], ['preview', 'プレビュー・書き出し'],
+] as const;
 
 export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const [project, setProject] = useState(() => cloud?.initial ?? createProject());
@@ -27,6 +36,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [mobilePanel, setMobilePanel] = useState<(typeof mobilePanels)[number][0]>('pages');
   const [view, setView] = useState<View>('single');
   const [side, setSide] = useState(0);
   const [format, setFormat] = useState<ExportFormat>('booklet');
@@ -166,7 +176,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
         }
         const url = URL.createObjectURL(file);
         objects.current.add(url);
-        next.push({ id: `asset-${++ids.current.asset}`, file, url, width, height });
+        next.push({ id: `asset-${++ids.current.asset}`, name: file.name, file, url, width, height });
       } catch {
         failures.push(`${file.name}：画像を読み込めませんでした。`);
       }
@@ -181,8 +191,10 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
     const used = project.pages.some(page =>
       Object.values(page.content).some(entry => entry.kind === 'image' && entry.assetId === asset.id));
     if (used && !window.confirm('冊子で使用中の写真です。配置先からも取り除きますか？')) return;
-    URL.revokeObjectURL(asset.url);
-    objects.current.delete(asset.url);
+    if (asset.url?.startsWith('blob:')) {
+      URL.revokeObjectURL(asset.url);
+      objects.current.delete(asset.url);
+    }
     markEdited();
     setAssets(assets.filter(item => item.id !== asset.id));
     if (used) update({ ...project, pages: project.pages.map(page => ({
@@ -207,24 +219,47 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
         : kind === 'imposed' ? sides[side] : kind === 'spread' ? facingPages(index + 1, count) : [index + 1];
       const imageFormat = kind === 'export' && (format === 'story' || format === 'web') ? format : undefined;
       const pdfFormat = format === 'booklet' ? 'booklet' : 'digital';
-      const form = new FormData();
-      form.set('input', JSON.stringify({ project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings }));
-      for (const id of assetIds(selected, numbers)) {
-        const asset = assets.find(asset => asset.id === id);
-        if (asset) form.set(id, asset.file);
+      const input = { project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings };
+      const photos = assetIds(selected, numbers);
+      let response: Response;
+      let bytes: Uint8Array<ArrayBuffer>;
+      let warnings: string[];
+      let errors: string[];
+      if (cloud?.remote) {
+        const remote = cloud.remote;
+        if ([...photos].some(id => !remote.assetIds.has(id))) {
+          throw new Error('追加した写真は「保存」を押してからプレビュー・書き出しを行ってください。');
+        }
+        const token = await remote.getToken();
+        if (!token) throw new Error('ログインし直してください。');
+        response = await fetch('/api/project-pdf', {
+          method: 'POST', signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ ...input, projectId: remote.projectId, revision: remote.revision }),
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? 'ページを準備できませんでした。');
+        ({ bytes, warnings, errors } = readPdfStream(await response.arrayBuffer()));
+      } else {
+        const form = new FormData();
+        form.set('input', JSON.stringify(input));
+        for (const id of photos) {
+          const file = assets.find(asset => asset.id === id)?.file;
+          if (file) form.set(id, file);
+        }
+        response = await fetch('/api/project-pdf', { method: 'POST', body: form, signal });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error ?? '書き出し用のページを準備できませんでした。');
+        warnings = payload.warnings;
+        errors = payload.errors;
+        bytes = payload.pdf ? Uint8Array.from(atob(payload.pdf), char => char.charCodeAt(0)) : new Uint8Array();
       }
-      const response = await fetch('/api/project-pdf', { method: 'POST', body: form, signal });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? '書き出し用のページを準備できませんでした。');
       const name = documentFilename(selected, imageFormat ?? pdfFormat);
-      const next: Result = { pdf: null, bytes: 0, warnings: payload.warnings, errors: payload.errors, view: kind, name };
+      const next: Result = { pdf: null, bytes: 0, warnings, errors, view: kind, name };
       const register = (file: Blob) => {
         const url = URL.createObjectURL(file);
         objects.current.add(url);
         return url;
       };
-      if (payload.pdf) {
-        const bytes = Uint8Array.from(atob(payload.pdf), char => char.charCodeAt(0));
+      if (bytes.length) {
         if (imageFormat) {
           const { renderEdition } = await import('../../../lib/render-edition');
           signal.throwIfAborted();
@@ -303,14 +338,18 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
       </select></label>
     </fieldset>
 
-    <div className="editor-grid">
+    <nav className="editor-mobile-nav" aria-label="編集画面の切り替え">
+      {mobilePanels.map(([panel, label]) => <button key={panel} type="button"
+        aria-pressed={mobilePanel === panel} onClick={() => setMobilePanel(panel)}>{label}</button>)}
+    </nav>
+    <div className="editor-grid" data-mobile-panel={mobilePanel}>
       <aside className="editor-card editor-pages">
         <h2>ページ</h2>
         <fieldset disabled={disabled} aria-label="ページ操作">
           <ol>
             {project.pages.map((item, number) => <li key={item.id}>
               <button type="button" aria-current={item.id === page.id ? 'page' : undefined}
-                onClick={() => { setActiveId(item.id); clearResult(); }}>
+                onClick={() => { setActiveId(item.id); setMobilePanel('details'); clearResult(); }}>
                 <span>{String(number + 1).padStart(2, '0')}</span> {pageLayout(item).name}
               </button>
             </li>)}
@@ -365,6 +404,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
         </div>}
         <section className="editor-output" aria-label="書き出し">
           <h2>書き出し</h2>
+          {cloud?.remote && <p className="editor-save-before-export">追加した写真は先に「保存」してください。</p>}
           <fieldset disabled={disabled} className="editor-preview-settings">
             <label>形式<select value={format} onChange={event => {
               setFormat(event.target.value as ExportFormat); clearResult();
@@ -434,9 +474,9 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
           {adding && <p role="status">写真を読み込んでいます…</p>}
           {assets.length > 0 && <ul>
             {assets.map(asset => <li key={asset.id} className="asset-line">
-              <Image src={asset.url} width={64} height={48} alt="" unoptimized />
-              <span>{asset.file.name}<small>{asset.width} × {asset.height} px</small></span>
-              <button type="button" aria-label={`${asset.file.name}を削除`} onClick={() => removeAsset(asset)}>削除</button>
+              <AssetThumbnail asset={asset} />
+              <span>{asset.name}<small>{asset.width} × {asset.height} px</small></span>
+              <button type="button" aria-label={`${asset.name}を削除`} onClick={() => removeAsset(asset)}>削除</button>
             </li>)}
           </ul>}
         </fieldset>

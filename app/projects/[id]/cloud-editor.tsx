@@ -8,7 +8,7 @@ import { CloudAccess, type CloudSession } from '../cloud-access';
 import { Editor } from '../local/editor';
 import type { Asset } from '../local/fields';
 
-function BookEditor({ id, client, user }: CloudSession & { id: string }) {
+function BookEditor({ id, client, user, hosted }: CloudSession & { id: string; hosted: boolean }) {
   const [loaded, setLoaded] = useState<{ saved: SavedBook; photos: Asset[] }>();
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -19,13 +19,26 @@ function BookEditor({ id, client, user }: CloudSession & { id: string }) {
     void (async () => {
       const saved = await readBook(client, id);
       const photos: Asset[] = [];
-      for (const asset of saved.assets) {
-        if (!current) return;
-        const file = await downloadPhoto(client, asset);
-        if (!current) return;
-        const url = URL.createObjectURL(file);
-        urls.add(url);
-        photos.push({ id: asset.clientId, file, url, width: asset.width, height: asset.height });
+      if (hosted && saved.assets.length) {
+        const bucket = client.storage.from('zine-assets');
+        const signed = await bucket.createSignedUrls(saved.assets.map(asset => asset.path), 600);
+        const previews = new Map(signed.data?.map(item => [item.path, item.signedUrl]));
+        for (const asset of saved.assets) {
+          photos.push({
+            id: asset.clientId, name: asset.name, width: asset.width, height: asset.height,
+            url: previews.get(asset.path) ?? undefined,
+            renewUrl: async () => (await bucket.createSignedUrl(asset.path, 600)).data?.signedUrl,
+          });
+        }
+      } else {
+        for (const asset of saved.assets) {
+          if (!current) return;
+          const file = await downloadPhoto(client, asset);
+          if (!current) return;
+          const url = URL.createObjectURL(file);
+          urls.add(url);
+          photos.push({ id: asset.clientId, name: file.name, file, url, width: asset.width, height: asset.height });
+        }
       }
       if (current) setLoaded({ saved, photos });
       try { await flushRemovedPhotos(client, id); } catch { /* A later save retries the recorded cleanup. */ }
@@ -36,7 +49,7 @@ function BookEditor({ id, client, user }: CloudSession & { id: string }) {
       current = false;
       urls.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [client, id, reload]);
+  }, [client, id, reload, hosted]);
 
   async function save(project: Project, photos: Asset[]) {
     if (!loaded) return;
@@ -57,9 +70,18 @@ function BookEditor({ id, client, user }: CloudSession & { id: string }) {
     </div>
   </main>;
   if (!loaded) return <main className="cloud-shell"><p role="status">冊子と写真を読み込んでいます…</p></main>;
-  return <Editor cloud={{ initial: loaded.saved.project, photos: loaded.photos, save }} />;
+  const remote = hosted ? {
+    projectId: id,
+    revision: loaded.saved.revision,
+    assetIds: new Set(loaded.saved.assets.map(asset => asset.clientId)),
+    getToken: async () => {
+      const { data } = await client.auth.getSession();
+      return data.session?.access_token;
+    },
+  } : undefined;
+  return <Editor cloud={{ initial: loaded.saved.project, photos: loaded.photos, save, remote }} />;
 }
 
-export function CloudEditor({ id }: { id: string }) {
-  return <CloudAccess>{session => <BookEditor key={id} id={id} {...session} />}</CloudAccess>;
+export function CloudEditor({ id, hosted }: { id: string; hosted: boolean }) {
+  return <CloudAccess>{session => <BookEditor key={id} id={id} hosted={hosted} {...session} />}</CloudAccess>;
 }

@@ -1,3 +1,4 @@
+import { hosted } from '../../../lib/hosted';
 import { NextResponse } from 'next/server';
 import { filename, optionsSchema } from '../../../lib/options';
 import { generatePdf } from '../../../lib/pdf';
@@ -6,6 +7,7 @@ export const runtime = 'nodejs';
 const maxBytes = 20_000_000;
 
 export async function POST(request: Request) {
+  if (hosted) return new Response(null, { status: 404 });
   const length = Number(request.headers.get('content-length'));
   if (length > maxBytes + 65_536) {
     return NextResponse.json({ error: '写真は20 MB以下にしてください。' }, { status: 413 });

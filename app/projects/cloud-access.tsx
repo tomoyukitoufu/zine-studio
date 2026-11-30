@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { hosted } from '../../lib/hosted';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
@@ -65,7 +66,7 @@ export function CloudAccess({ children }: { children: (session: CloudSession) =>
   if (!cloudConfigured) return <main className="cloud-shell">
     <h1>クラウド保存</h1>
     <p>Supabaseの接続設定が必要です。READMEの「Phase 3 のセットアップ」を参照してください。</p>
-    <Link className="cloud-button" href="/projects/local">ローカル編集を開く</Link>
+    {!hosted && <Link className="cloud-button" href="/projects/local">ローカル編集を開く</Link>}
   </main>;
   if (error) return <main className="cloud-shell">
     <p role="alert">{error}</p><Link className="cloud-button" href="/login">ログイン画面へ</Link>

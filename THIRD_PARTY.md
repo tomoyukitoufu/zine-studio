@@ -12,7 +12,8 @@
 | @supabase/supabase-js | MIT |
 | TypeScript | Apache-2.0 |
 | ESLint、eslint-config-next、tsx、DefinitelyTyped 型定義 | MIT |
-| FontTools（フォント準備用） | MIT |
+| subset-font | BSD-3-Clause |
+| HarfBuzz JS（フォントのサブセット作成） | MIT |
 | Noto Sans JP、Noto Serif JP（PDFにサブセットを埋め込み） | SIL Open Font License 1.1 |
 
 ライセンス原文と正確なバージョンは各配布物および `package-lock.json` を参照してください。Sharpのバイナリ依存関係には別途ライセンスがあります。

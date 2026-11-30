@@ -11,7 +11,7 @@ const font = z.enum(['Noto Sans JP', 'Noto Serif JP']);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const size = z.number().positive();
 const fit = z.enum(['cover', 'contain']);
-const style = z.enum(['title', 'heading', 'body', 'caption', 'pageNumber']);
+const style = z.enum(['title', 'subtitle', 'heading', 'body', 'caption', 'pageNumber']);
 export const themeSchema = z.object({
   id: themeIdSchema, name: z.string().min(1), version: z.literal(1),
   defaultPrintMode: modeSchema,
@@ -28,8 +28,11 @@ const rect = z.object({
 });
 const slot = z.discriminatedUnion('kind', [
   rect.extend({ kind: z.literal('image'), fit }),
-  rect.extend({ kind: z.literal('text'), style }),
+  rect.extend({ kind: z.literal('text'), style, reclaimBy: z.string().min(1).optional() }),
 ]);
+const overlaps = (a: z.infer<typeof rect>, b: z.infer<typeof rect>) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 export const layoutSchema = z.object({
   version: z.literal(1), unit: z.literal('mm'), origin: z.literal('top-left'),
   page: z.object({ width: z.literal(148.5), height: z.literal(210), safeMargin: z.literal(7) }),
@@ -45,8 +48,15 @@ export const layoutSchema = z.object({
     && layouts.every(({ slots }) => new Set(slots.map(({ id }) => id)).size === slots.length
       && slots.every((a, index) => a.x >= margin && a.y >= margin
         && a.x + a.w <= page.width - margin && a.y + a.h <= page.height - margin
-        && !slots.slice(index + 1).some(b =>
-          a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)));
+        && !slots.slice(index + 1).some(b => overlaps(a, b)))
+      && slots.every(a => {
+        if (a.kind !== 'text' || !a.reclaimBy) return true;
+        const target = slots.find(b => b.id === a.reclaimBy);
+        if (a.required || target?.kind !== 'text' || target.reclaimBy || a.x !== target.x
+          || a.w !== target.w || a.y < target.y + target.h) return false;
+        const expanded = { ...target, h: a.y + a.h - target.y };
+        return !slots.some(b => b !== a && b !== target && overlaps(expanded, b));
+      }));
 }, 'レイアウトに重複、重なり、または安全域外の枠があります。');
 
 export const themes = [minimal, vintage, magazine, mono].map(theme => themeSchema.parse(theme));

@@ -5,7 +5,7 @@ import { bottom, impose, pageSize, pt } from './geometry';
 import { type Options } from './options';
 import { luminance, normalizePhoto, preparePhoto } from './photo';
 import { samplePages, samplePhotos } from './sample';
-import { themes, type Theme } from './templates';
+import { themes, type Slot, type Theme } from './templates';
 import { wrapText } from './text';
 import { pageLayout, slotText, type Project } from './project';
 import { projectFont } from './project-font';
@@ -81,7 +81,7 @@ export function textDraw(value: string, font: PDFFont, size: number, lineHeight:
 }
 
 const fontFor = (theme: Theme, style: keyof Theme['sizesPt']) => {
-  if (style === 'title' || style === 'heading') return theme.fonts.heading;
+  if (style === 'title' || style === 'subtitle' || style === 'heading') return theme.fonts.heading;
   return style === 'body' ? theme.fonts.body : theme.fonts.caption;
 };
 
@@ -131,12 +131,13 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
     const { number, layout } = sourcePage;
     const commands: Draw[] = [];
     model.set(number, commands);
+    const text = (slot: Extract<Slot, { kind: 'text' }>) => render && 'page' in sourcePage
+      ? normalizeCopy(slotText(render.project, sourcePage.page, slot, number))
+      : slot.style === 'pageNumber' ? String(number) : 'labels' in sourcePage ? (sourcePage.labels[slot.id] ?? '') : '';
     for (const slot of layout.slots) {
       try {
         if (slot.kind === 'text') {
-          const value = render && 'page' in sourcePage
-            ? normalizeCopy(slotText(render.project, sourcePage.page, slot, number))
-            : slot.style === 'pageNumber' ? String(number) : 'labels' in sourcePage ? sourcePage.labels[slot.id] : '';
+          const value = text(slot);
           if (!value?.trim()) {
             if (slot.required) throw new Error('文章がありません。');
             continue;
@@ -144,12 +145,16 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
           const isHeading = slot.style === 'heading' || slot.style === 'title';
           const stored = 'page' in sourcePage ? sourcePage.page.content[slot.id] : undefined;
           const size = slot.style !== 'pageNumber' && stored?.kind === 'text' ? stored.size : undefined;
+          const optionalSlot = layout.slots.find((candidate): candidate is Extract<Slot, { kind: 'text' }> =>
+            candidate.kind === 'text' && candidate.reclaimBy === slot.id);
+          const groupBottom = optionalSlot ? optionalSlot.y + optionalSlot.h : slot.y + slot.h;
+          const box = optionalSlot && !text(optionalSlot).trim() ? { ...slot, h: groupBottom - slot.y } : slot;
           commands.push(textDraw(value, fonts.get(fontFor(theme, slot.style))!, size ?? theme.sizesPt[slot.style],
-            theme.lineHeight, slot, mono ? black : ink(isHeading ? theme.palette.accent : theme.palette.text, false),
+            theme.lineHeight, box, mono ? black : ink(isHeading ? theme.palette.accent : theme.palette.text, false),
             slot.style === 'pageNumber'));
           if (isHeading) {
             commands.push((page, offset) => {
-              const rule = { x: slot.x, y: slot.y + slot.h - 1, w: 20, h: theme.decoration.ruleWidthMm };
+              const rule = { x: slot.x, y: groupBottom - 1, w: 20, h: theme.decoration.ruleWidthMm };
               page.drawRectangle({ ...rect(offset, rule), color: ink(theme.palette.rule, mono) });
               if (theme.decoration.allowSolidDecorativeFill && !mono) {
                 page.drawRectangle({ ...rect(offset, { ...rule, w: 5, h: .65 }),

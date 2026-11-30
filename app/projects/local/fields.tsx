@@ -5,7 +5,7 @@ import type { Slot } from '../../../lib/templates';
 export type Asset = { id: string; file: File; url: string; width: number; height: number };
 
 export const slotNames: Record<string, string> = {
-  title: 'タイトル', issue: '号数', heading: '見出し', body: '本文', caption: 'キャプション',
+  title: 'タイトル', subtitle: 'サブタイトル', issue: '号数', heading: '見出し', body: '本文', caption: 'キャプション',
   caption1: 'キャプション 1', caption2: 'キャプション 2', logo: 'ロゴ', colophon: '奥付',
 };
 
@@ -59,7 +59,7 @@ export function TextSlot({ slot, value, size, baseSize, onText, onSize }: {
   slot: Extract<Slot, { kind: 'text' }>; value: string; size?: number; baseSize: number;
   onText: (value: string) => void; onSize: (value?: number) => void;
 }) {
-  const limit = slot.id === 'title' ? 180 : slot.id === 'issue' ? 120 : maxText;
+  const limit = slot.id === 'title' || slot.id === 'subtitle' ? 180 : slot.id === 'issue' ? 120 : maxText;
   return <fieldset className="slot-editor">
     <legend>{slotName(slot.id)} {slot.required && <span className="muted">（必須）</span>}</legend>
     <label>文章<textarea value={value} maxLength={limit} rows={slot.style === 'body' ? 6 : 2}

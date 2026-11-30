@@ -19,9 +19,20 @@
           "x": 9,
           "y": 9,
           "w": 130.5,
-          "h": 29,
+          "h": 18,
           "style": "title",
           "required": true
+        },
+        {
+          "id": "subtitle",
+          "kind": "text",
+          "x": 9,
+          "y": 28,
+          "w": 130.5,
+          "h": 10,
+          "style": "subtitle",
+          "required": false,
+          "reclaimBy": "title"
         },
         {
           "id": "photo1",

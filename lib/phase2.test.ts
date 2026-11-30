@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import sharp from 'sharp';
 import { POST } from '../app/api/project-pdf/route';
 import { pt } from './geometry';
@@ -105,4 +105,38 @@ test('warned PDF requires consent and exports the same processed photos in eithe
   assert.equal(normalImages.length, 2);
   assert.deepEqual(images(pdfs[1]), normalImages);
   assert.deepEqual(images(pdfs[2]), [normalImages[0]]);
+});
+
+test('cover subtitle has an independent size in the preview and both PDF formats', async () => {
+  const project = document();
+  project.title = 'heibon film vol.1';
+  const cover = project.pages[0];
+  cover.content.subtitle = { kind: 'text', value: 'Shot on Canon EOS 5 + Kodak ULTRAMAX 400' };
+
+  async function coverSizes(format: 'digital' | 'booklet', view = 'export') {
+    const result = await request(project, format, view, true);
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.pdf);
+    const pdf = await PDFDocument.load(Buffer.from(result.pdf, 'base64'));
+    const page = pdf.getPage(0);
+    const contents = page.node.Contents();
+    assert.ok(contents instanceof PDFArray);
+    const operators = contents.asArray().map(ref => {
+      const stream = pdf.context.lookup(ref);
+      assert.ok(stream instanceof PDFRawStream);
+      return Buffer.from(decodePDFRawStream(stream).decode()).toString('ascii');
+    }).join('\n');
+    return Array.from(operators.matchAll(/\/(?:[^\s]+) (\d+(?:\.\d+)?) Tf/g), match => Number(match[1]));
+  }
+
+  assert.deepEqual(await coverSizes('digital', 'single'), [26, 12]);
+  cover.content.title = { kind: 'text', value: project.title, size: 24 };
+  cover.content.subtitle.size = 10;
+  assert.deepEqual(await coverSizes('digital'), [24, 10]);
+  assert.deepEqual(await coverSizes('booklet'), [24, 10]);
+
+  delete cover.content.subtitle;
+  delete cover.content.title;
+  project.title = '夏の記録\nAn Early Summer Walk';
+  assert.deepEqual(await coverSizes('digital', 'single'), [26, 26]);
 });

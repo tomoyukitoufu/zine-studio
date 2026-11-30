@@ -5,6 +5,7 @@
 | Next.js、React、React DOM | MIT |
 | Tailwind CSS、@tailwindcss/postcss | MIT |
 | pdf-lib、@pdf-lib/fontkit | MIT |
+| PDF.js (pdfjs-dist) | Apache-2.0 |
 | Sharp | Apache-2.0 |
 | Zod | MIT |
 | @supabase/supabase-js | MIT |

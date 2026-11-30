@@ -57,3 +57,6 @@
   .editor-details { grid-column: 1; grid-row: 2; }
   .editor-pages ol { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
 }
+.edition-story { display: grid; justify-items: center; gap: .7rem; background: #e1e3da; padding: .75rem; }
+.edition-story > img { width: min(100%, 20rem); height: auto; aspect-ratio: 9 / 16; display: block; }
+.edition-story-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: .6rem; }

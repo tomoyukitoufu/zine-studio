@@ -102,7 +102,10 @@ export function facingPages(number: number, count: number) {
   return [left, left + 1];
 }
 
-export function documentFilename(project: Project, format: 'digital' | 'booklet') {
+export type ExportFormat = 'digital' | 'booklet' | 'story' | 'web';
+
+export function documentFilename(project: Project, format: ExportFormat) {
   const slug = project.title.normalize('NFKC').toLowerCase().match(/[\p{Letter}\p{Number}]+/gu)?.join('-').slice(0, 45) || 'local';
-  return `zine-${slug}-${project.pages.length}p-${format}-${project.mode}.pdf`;
+  const extension = format === 'story' ? 'png' : format === 'web' ? 'html' : 'pdf';
+  return `zine-${slug}-${project.pages.length}p-${format}-${project.mode}.${extension}`;
 }

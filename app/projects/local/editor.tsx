@@ -5,13 +5,16 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { impose, pageCounts, type PageCount } from '../../../lib/geometry';
 import { assetIds, createPage, createProject, documentFilename, facingPages, maxPhotoBytes, maxPhotos,
-  pageLayout, slotText, type Project, type SlotContent } from '../../../lib/project';
+  pageLayout, slotText, type ExportFormat, type Project, type SlotContent } from '../../../lib/project';
 import { catalog, themes, type Slot } from '../../../lib/templates';
 import { ImageSlot, TextSlot, type Asset } from './fields';
+import { EditionPreview, type EditionMedia } from './edition-preview';
 
 type View = 'single' | 'spread' | 'imposed';
-type Format = 'digital' | 'booklet';
-type Result = { pdf: string | null; errors: string[]; warnings: string[]; name: string; view: View | 'export'; bytes: number };
+type Result = {
+  pdf: string | null; media?: EditionMedia; errors: string[]; warnings: string[];
+  name: string; view: View | 'export'; bytes: number;
+};
 const bodyLayouts = catalog.layouts.filter(layout => layout.role === 'body');
 
 type CloudDraft = { initial: Project; photos: Asset[]; save: (project: Project, photos: Asset[]) => Promise<string | undefined> };
@@ -26,12 +29,13 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const [saveError, setSaveError] = useState('');
   const [view, setView] = useState<View>('single');
   const [side, setSide] = useState(0);
-  const [format, setFormat] = useState<Format>('booklet');
+  const [format, setFormat] = useState<ExportFormat>('booklet');
   const [compareColor, setCompareColor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [result, setResult] = useState<Result>();
   const [message, setMessage] = useState('');
+  const [progress, setProgress] = useState('');
   const [unit, setUnit] = useState<number | null>(null);
   const [copies, setCopies] = useState(1);
   const ids = useRef({
@@ -39,6 +43,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
     asset: Math.max(0, ...assets.map(asset => Number(asset.id.slice(6)))),
   });
   const objects = useRef(new Set<string>());
+  const activeRender = useRef<AbortController | null>(null);
   const count = project.pages.length as PageCount;
   const index = Math.max(0, project.pages.findIndex(page => page.id === activeId));
   const page = project.pages[index];
@@ -48,7 +53,10 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
 
   useEffect(() => {
     const urls = objects.current;
-    return () => urls.forEach(url => URL.revokeObjectURL(url));
+    return () => {
+      activeRender.current?.abort();
+      urls.forEach(url => URL.revokeObjectURL(url));
+    };
   }, []);
 
   useEffect(() => {
@@ -81,9 +89,11 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   }
 
   function clearResult() {
-    if (result?.pdf) {
-      URL.revokeObjectURL(result.pdf);
-      objects.current.delete(result.pdf);
+    const urls = result?.media?.kind === 'story' ? result.media.pages.map(page => page.url)
+      : [result?.pdf ?? result?.media?.url].filter(url => typeof url === 'string');
+    for (const url of urls) {
+      URL.revokeObjectURL(url);
+      objects.current.delete(url);
     }
     setResult(undefined);
   }
@@ -182,39 +192,69 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   }
 
   async function generate(kind: View | 'export', acceptWarnings = false) {
+    if (activeRender.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeRender.current = controller;
     clearResult();
     setMessage('');
     setBusy(true);
+    setProgress('ページを準備しています…');
     try {
       const selected = kind === 'export' ? project
         : compareColor && project.mode === 'mono' ? { ...project, mode: 'color' as const } : project;
       const numbers = kind === 'export' ? project.pages.map((_, index) => index + 1)
         : kind === 'imposed' ? sides[side] : kind === 'spread' ? facingPages(index + 1, count) : [index + 1];
+      const imageFormat = kind === 'export' && (format === 'story' || format === 'web') ? format : undefined;
+      const pdfFormat = format === 'booklet' ? 'booklet' : 'digital';
       const form = new FormData();
-      form.set('input', JSON.stringify({ project: selected, format, view: kind, page: index + 1, side, acceptWarnings }));
+      form.set('input', JSON.stringify({ project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings }));
       for (const id of assetIds(selected, numbers)) {
         const asset = assets.find(asset => asset.id === id);
         if (asset) form.set(id, asset.file);
       }
-      const response = await fetch('/api/project-pdf', { method: 'POST', body: form });
+      const response = await fetch('/api/project-pdf', { method: 'POST', body: form, signal });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? 'PDFを生成できませんでした。');
-      const blob = payload.pdf ? new Blob([Uint8Array.from(atob(payload.pdf), char => char.charCodeAt(0))],
-        { type: 'application/pdf' }) : undefined;
-      const pdf = blob ? URL.createObjectURL(blob) : null;
-      if (pdf) objects.current.add(pdf);
-      setResult({ pdf, bytes: blob?.size ?? 0, warnings: payload.warnings, errors: payload.errors,
-        view: kind, name: documentFilename(selected, format) });
+      if (!response.ok) throw new Error(payload.error ?? '書き出し用のページを準備できませんでした。');
+      const name = documentFilename(selected, imageFormat ?? pdfFormat);
+      const next: Result = { pdf: null, bytes: 0, warnings: payload.warnings, errors: payload.errors, view: kind, name };
+      const register = (file: Blob) => {
+        const url = URL.createObjectURL(file);
+        objects.current.add(url);
+        return url;
+      };
+      if (payload.pdf) {
+        const bytes = Uint8Array.from(atob(payload.pdf), char => char.charCodeAt(0));
+        if (imageFormat) {
+          const { renderEdition } = await import('../../../lib/render-edition');
+          signal.throwIfAborted();
+          const edition = await renderEdition(bytes, selected, imageFormat,
+            (page, total) => setProgress(`画像を作成しています… ${page} / ${total}`), signal);
+          signal.throwIfAborted();
+          next.media = edition.kind === 'web' ? { kind: 'web', url: register(edition.file) }
+            : { kind: 'story', pages: edition.files.map((file, i) => ({
+              url: register(file), name: name.replace(/\.png$/u, `-p${String(i + 1).padStart(2, '0')}.png`),
+            })) };
+        } else {
+          signal.throwIfAborted();
+          const file = new Blob([bytes], { type: 'application/pdf' });
+          next.bytes = file.size;
+          next.pdf = register(file);
+        }
+      }
+      if (!signal.aborted) setResult(next);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'PDFの生成に失敗しました。');
+      if (!signal.aborted) setMessage(error instanceof Error ? error.message : '書き出しに失敗しました。');
     } finally {
-      setBusy(false);
+      activeRender.current = null;
+      if (!signal.aborted) setBusy(false);
     }
   }
 
   const disabled = busy || adding || saving;
   const price = unit ?? (project.mode === 'mono' ? 10 : 50);
   const output = result?.view === 'export' ? result : undefined;
+  const isEdition = format === 'story' || format === 'web';
 
   return <main className="zine-editor">
     <header className="editor-header">
@@ -303,7 +343,8 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
             {result.view === 'export' ? '出力PDF' : 'プレビュー'} · {(result.bytes / 1024).toFixed(0)} KiB
             {result.view !== 'export' && <a href={result.pdf} target="_blank" rel="noreferrer">別タブで開く</a>}
           </p>
-        </> : <div className="editor-empty" role="status">{busy ? 'PDFを生成しています…'
+        </> : result?.media ? <EditionPreview media={result.media} />
+          : <div className="editor-empty" role="status">{busy ? progress
           : result?.errors.length ? '出力前に下の項目を修正してください。'
           : output?.warnings.length ? '警告を確認してください。'
           : 'ページを選び、プレビューを更新してください。'}</div>}
@@ -318,13 +359,14 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
             <ul>{result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
           </div>}
         </div>}
-        <section className="editor-output" aria-label="PDF出力">
-          <h2>PDF出力</h2>
+        <section className="editor-output" aria-label="書き出し">
+          <h2>書き出し</h2>
           <fieldset disabled={disabled} className="editor-preview-settings">
             <label>形式<select value={format} onChange={event => {
-              setFormat(event.target.value as Format); clearResult();
+              setFormat(event.target.value as ExportFormat); clearResult();
             }}>
-              <option value="booklet">印刷用 · A4横</option><option value="digital">閲覧用 · A5相当</option>
+              <option value="booklet">印刷用PDF · A4横</option><option value="digital">閲覧用PDF · A5相当</option>
+              <option value="story">Instagram Stories · 縦長PNG</option><option value="web">Web雑誌 · 見開きHTML</option>
             </select></label>
             <label>出力色<select value={project.mode} onChange={event => {
               update({ ...project, mode: event.target.value as Project['mode'] });
@@ -349,14 +391,16 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
               <p>概算 {Math.round(count / 2 * price * copies).toLocaleString('ja-JP')}円</p>
             </details>}
             <button type="button" className="editor-primary" onClick={() => generate('export')}>
-              {busy ? '処理中…' : 'チェックしてPDFを生成'}
+              {busy ? '処理中…' : isEdition ? 'チェックして書き出す' : 'チェックしてPDFを生成'}
             </button>
           </fieldset>
-          {output && !output.pdf && !output.errors.length && output.warnings.length > 0 &&
+          {output && !output.pdf && !output.media && !output.errors.length && output.warnings.length > 0 &&
             <button type="button" disabled={disabled} onClick={() => generate('export', true)}>
-              警告を了承してPDFを生成
+              {isEdition ? '警告を了承して書き出す' : '警告を了承してPDFを生成'}
             </button>}
           {output?.pdf && <a className="editor-download" href={output.pdf} download={output.name}>PDFをダウンロード</a>}
+          {output?.media?.kind === 'web' &&
+            <a className="editor-download" href={output.media.url} download={output.name}>Web雑誌（HTML）を保存</a>}
         </section>
       </section>
 

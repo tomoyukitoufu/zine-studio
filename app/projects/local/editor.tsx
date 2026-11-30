@@ -232,9 +232,13 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
             (page, total) => setProgress(`画像を作成しています… ${page} / ${total}`), signal);
           signal.throwIfAborted();
           next.media = edition.kind === 'web' ? { kind: 'web', url: register(edition.file) }
-            : { kind: 'story', pages: edition.files.map((file, i) => ({
-              url: register(file), name: name.replace(/\.png$/u, `-p${String(i + 1).padStart(2, '0')}.png`),
-            })) };
+            : {
+              kind: 'story', zipName: name.replace(/\.png$/u, '.zip'),
+              pages: edition.files.map((file, i) => ({
+                file, url: register(file),
+                name: name.replace(/\.png$/u, `-p${String(i + 1).padStart(2, '0')}.png`),
+              })),
+            };
         } else {
           signal.throwIfAborted();
           const file = new Blob([bytes], { type: 'application/pdf' });

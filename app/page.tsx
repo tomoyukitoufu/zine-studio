@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
+import { cloudConfigured } from '../lib/supabase';
 
 export default function Home() {
-  redirect('/projects/local');
+  redirect(cloudConfigured ? '/projects' : '/projects/local');
 }

@@ -67,3 +67,35 @@ npm run build
 編集中の冊子と素材はブラウザーのタブ内で一時保持します。PDF生成時に使用する画像のみローカルのNext.jsサーバーへ渡し、メモリー内で処理します。編集内容はタブの再読み込みで消えます。出力前にタブを閉じないでください。編集文のPDF生成には `pyftsubset` コマンドと `npm run fonts` で準備した通常書体が必要です。
 
 印刷検証用の `/prototype` と `npm run pdf` は引き続き利用できます。ユーザー報告により、Phase 1の8ページテスト冊子は自宅とコンビニで問題なく印刷できたことを確認しています。
+
+## Phase 3 のセットアップ（クラウド保存）
+
+一度だけ、ご自身のSupabaseプロジェクトに初期設定を入れます。すでにローカル編集を起動できている場合、Node.jsとFontToolsの再インストールは不要です。
+
+1. GitHubの最新版をMacの `zine-studio` フォルダーに取得し、依存関係を更新します。
+
+   ```sh
+   git pull
+   npm ci
+   ```
+
+2. Supabaseダッシュボードで対象プロジェクトを選び、「SQL Editor」で次の2ファイルのSQLを上から順に一度ずつ実行します。両方が成功すると、冊子のテーブル、所有者制限、非公開バケット `zine-assets` が作成されます。
+
+   - [20261130000100_zine_projects.sql](supabase/migrations/20261130000100_zine_projects.sql)
+   - [20261130000200_zine_operations.sql](supabase/migrations/20261130000200_zine_operations.sql)
+
+3. ダッシュボードの「Authentication」でメール／パスワード認証を有効にし、ご自身のログインユーザーを「Users」から追加します。ユーザー作成時にメール確認済みに設定できます。自分専用なら「Allow new users to sign up」をオフにします。
+4. `zine-studio` フォルダー内で `.env.example` を `.env.local` としてコピーし、ダッシュボードの「Connect」またはプロジェクト設定にある Project URL と Publishable key を設定します。秘密キー、`service_role`、DBパスワードは入力する必要がありません。
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+   ```
+
+5. `npm run dev` を起動し直して、同じMacのブラウザーで `http://localhost:3000/projects` を開きます。アカウントにログインし、「冊子を作る」から編集を始めます。編集画面の「保存」を押すと、冊子と写真を次回も一覧から開けます。
+
+冊子一覧では表紙・更新日を確認し、冊子を複製・削除できます。削除中に通信が切れた場合は、一覧の「削除を再試行」で続けられます。2つのタブで同じ冊子を編集した場合は、先に保存された版の上書きを防ぎます。クラウドへの保存は編集画面の「保存」で行い、PDFは端末にダウンロードします。設定前のローカル編集は `/projects/local` で利用できます。
+
+### クラウド保存の開発テスト
+
+Supabase CLIとDockerで分離したローカルスタックを起動します（`supabase start`）。`supabase status` が表示する **ローカル専用の** anonキーとservice_roleキーを、一時的に `SUPABASE_TEST_ANON_KEY`、`SUPABASE_TEST_SERVICE_KEY` としてセットし、`npm run test:cloud` を実行します。既定の接続先は `http://127.0.0.1:54321` です。テストは一時的な2ユーザーを作成し、ログイン、保存・再編集、複製・削除、別アカウントと匿名からのアクセス拒否を確認します。キーをコミットしないでください。

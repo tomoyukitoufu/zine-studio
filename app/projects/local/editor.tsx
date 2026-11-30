@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { impose, pageCounts, type PageCount } from '../../../lib/geometry';
 import { assetIds, createPage, createProject, documentFilename, facingPages, maxPhotoBytes, maxPhotos,
@@ -13,10 +14,16 @@ type Format = 'digital' | 'booklet';
 type Result = { pdf: string | null; errors: string[]; warnings: string[]; name: string; view: View | 'export'; bytes: number };
 const bodyLayouts = catalog.layouts.filter(layout => layout.role === 'body');
 
-export function Editor() {
-  const [project, setProject] = useState(createProject);
-  const [activeId, setActiveId] = useState('page-1');
-  const [assets, setAssets] = useState<Asset[]>([]);
+type CloudDraft = { initial: Project; photos: Asset[]; save: (project: Project, photos: Asset[]) => Promise<string | undefined> };
+
+export function Editor({ cloud }: { cloud?: CloudDraft }) {
+  const [project, setProject] = useState(() => cloud?.initial ?? createProject());
+  const [activeId, setActiveId] = useState(() => project.pages[0].id);
+  const [assets, setAssets] = useState<Asset[]>(() => cloud?.photos ?? []);
+  const [unsaved, setUnsaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [view, setView] = useState<View>('single');
   const [side, setSide] = useState(0);
   const [format, setFormat] = useState<Format>('booklet');
@@ -27,7 +34,10 @@ export function Editor() {
   const [message, setMessage] = useState('');
   const [unit, setUnit] = useState<number | null>(null);
   const [copies, setCopies] = useState(1);
-  const ids = useRef({ page: 24, asset: 0 });
+  const ids = useRef({
+    page: Math.max(24, ...project.pages.map(page => Number(/^page-(\d+)$/u.exec(page.id)?.[1] ?? 0))),
+    asset: Math.max(0, ...assets.map(asset => Number(asset.id.slice(6)))),
+  });
   const objects = useRef(new Set<string>());
   const count = project.pages.length as PageCount;
   const index = Math.max(0, project.pages.findIndex(page => page.id === activeId));
@@ -41,6 +51,35 @@ export function Editor() {
     return () => urls.forEach(url => URL.revokeObjectURL(url));
   }, []);
 
+  useEffect(() => {
+    if (!cloud || !unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [cloud, unsaved]);
+
+  function markEdited() {
+    setUnsaved(true);
+    setSaveStatus('');
+    setSaveError('');
+  }
+
+  async function save() {
+    if (!cloud) return;
+    setSaveError('');
+    setSaveStatus('');
+    setSaving(true);
+    try {
+      const status = await cloud.save(project, assets);
+      setUnsaved(false);
+      setSaveStatus(status ?? '保存しました。');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : '保存できませんでした。');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function clearResult() {
     if (result?.pdf) {
       URL.revokeObjectURL(result.pdf);
@@ -52,6 +91,7 @@ export function Editor() {
   function update(next: Project) {
     clearResult();
     setProject(next);
+    markEdited();
   }
 
   function editSlot(id: string, content?: SlotContent) {
@@ -121,6 +161,7 @@ export function Editor() {
         failures.push(`${file.name}：画像を読み込めませんでした。`);
       }
     }
+    if (next.length) markEdited();
     setAssets([...assets, ...next]);
     setMessage(failures.join('\n'));
     setAdding(false);
@@ -132,6 +173,7 @@ export function Editor() {
     if (used && !window.confirm('冊子で使用中の写真です。配置先からも取り除きますか？')) return;
     URL.revokeObjectURL(asset.url);
     objects.current.delete(asset.url);
+    markEdited();
     setAssets(assets.filter(item => item.id !== asset.id));
     if (used) update({ ...project, pages: project.pages.map(page => ({
       ...page, content: Object.fromEntries(Object.entries(page.content)
@@ -170,15 +212,29 @@ export function Editor() {
     }
   }
 
-  const disabled = busy || adding;
+  const disabled = busy || adding || saving;
   const price = unit ?? (project.mode === 'mono' ? 10 : 50);
   const output = result?.view === 'export' ? result : undefined;
 
   return <main className="zine-editor">
     <header className="editor-header">
       <div><p className="brand">Camera Lens Talk</p><h1>ZINE Studio</h1></div>
-      <p>{project.title || '名称未設定の冊子'} <span className="muted">· このタブで編集中</span></p>
+      <div>
+        <p>{project.title || '名称未設定の冊子'} <span className="muted">· {cloud
+          ? saving ? '保存中…' : unsaved ? '未保存の変更あり' : '保存済み'
+          : 'このタブで編集中'}</span></p>
+        <div className="editor-actions">
+          {cloud && <button type="button" className="editor-primary" disabled={disabled} onClick={save}>保存</button>}
+          <Link href="/projects" className="editor-download" onClick={event => {
+            if (saving || (cloud && unsaved && !window.confirm('未保存の変更があります。冊子一覧へ戻りますか？'))) {
+              event.preventDefault();
+            }
+          }}>冊子一覧</Link>
+        </div>
+      </div>
     </header>
+    {saveStatus && <p role="status">{saveStatus}</p>}
+    {saveError && <p role="alert" className="editor-error">{saveError}</p>}
 
     <fieldset disabled={disabled} className="editor-settings">
       <legend>冊子設定</legend>
@@ -338,6 +394,8 @@ export function Editor() {
         </fieldset>
       </aside>
     </div>
-    <footer>編集内容と写真はこのタブに一時保持されます。再読み込みやタブを閉じる前にPDFを出力してください。</footer>
+    <footer>{cloud
+      ? '「保存」を押すと、この冊子と写真を次回も編集できます。'
+      : '編集内容と写真はこのタブに一時保持されます。再読み込みやタブを閉じる前にPDFを出力してください。'}</footer>
   </main>;
 }

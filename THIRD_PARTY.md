@@ -7,6 +7,7 @@
 | pdf-lib、@pdf-lib/fontkit | MIT |
 | Sharp | Apache-2.0 |
 | Zod | MIT |
+| @supabase/supabase-js | MIT |
 | TypeScript | Apache-2.0 |
 | ESLint、eslint-config-next、tsx、DefinitelyTyped 型定義 | MIT |
 | FontTools（フォント準備用） | MIT |

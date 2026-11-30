@@ -1,0 +1,18 @@
+.cloud-shell { width: min(100%, 58rem); margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.cloud-shell h1 { font-family: system-ui, sans-serif; letter-spacing: -.035em; font-size: clamp(1.8rem, 5vw, 3rem); margin: .3rem 0 1rem; }
+.cloud-shell > p { margin: .8rem 0; }
+.cloud-shell > a, .cloud-form > a { color: #304d40; text-decoration: underline; }
+.cloud-header { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cloud-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.cloud-button { display: inline-block; text-decoration: none; border: 1px solid #a7aa9b; border-radius: .4rem; padding: .48rem .7rem; background: #faf9f5; color: #24251f; cursor: pointer; }
+.cloud-primary { background: #304d40; border-color: #304d40; color: white; font-weight: 650; }
+.cloud-form { max-width: 34rem; }
+.cloud-form fieldset { display: grid; gap: 1rem; margin: 1rem 0; }
+.cloud-form input { display: block; margin-top: .4rem; width: 100%; background: white; border: 1px solid #a7aa9b; border-radius: .4rem; padding: .55rem; font: inherit; }
+.cloud-library { display: grid; gap: .75rem; margin: 1rem 0; }
+.cloud-library li { background: #faf9f5; border: 1px solid #dcd9d1; padding: 1rem; border-radius: .6rem; display: flex; gap: 1rem; align-items: start; }
+.cloud-library img { width: clamp(4rem, 13vw, 7rem); height: auto; aspect-ratio: 3 / 4; object-fit: cover; background: #e1e3da; }
+.cloud-library h2 { white-space: pre-line; overflow-wrap: anywhere; }
+.cloud-library p { color: #57594e; margin: .3rem 0 .5rem; }
+.cloud-error { background: #fbe8e5; color: #802721; padding: .65rem .85rem; border-radius: .35rem; }
+.cloud-theme { border: 1px solid #dcd9d1; border-radius: .4rem; padding: .9rem; font-size: 1.2rem; overflow-wrap: anywhere; }

@@ -32,10 +32,31 @@ function fail(error: { message: string; code?: string }, fallback: string): neve
   throw new Error(fallback, { cause: error });
 }
 
+function libraryReadError(code: string | undefined) {
+  switch (code) {
+    case 'PGRST205':
+    case 'PGRST204':
+    case '42P01':
+    case '42703':
+      return `冊子一覧の設定がSupabaseに見つかりません。Vercelの接続先とPhase 3のSQL適用先を確認してください（${code}）。`;
+    case '42501':
+    case 'PGRST106':
+      return `ログイン中のアカウントで冊子一覧を読み取れません。SupabaseのData APIとPhase 3の読み取り権限を確認してください（${code}）。`;
+    case 'PGRST301':
+    case 'PGRST302':
+    case 'PGRST303':
+      return `ログイン情報を確認できませんでした。ログアウトして入り直してください（${code}）。`;
+    default: {
+      const reference = code && /^[A-Z0-9]{5,12}$/u.test(code) ? `（${code}）` : '';
+      return `冊子一覧を読み込めません。Supabaseへの接続を確認して、一覧を再読み込みしてください${reference}。`;
+    }
+  }
+}
+
 export async function listBooks(client: SupabaseClient): Promise<LibraryItem[]> {
   const { data, error } = await client.from('zine_library')
     .select('id,title,page_count,updated_at,revision,deleting,cover_path').order('updated_at', { ascending: false });
-  if (error) fail(error, '冊子一覧を読み込めません。接続とSupabaseの初期設定を確認してください。');
+  if (error) throw new Error(libraryReadError(error.code), { cause: error });
   const rows = (data ?? []) as LibraryItem[];
   const paths = rows.flatMap(row => row.cover_path && !row.deleting ? [row.cover_path] : []);
   if (!paths.length) return rows;

@@ -13,15 +13,17 @@ function Library({ client, user }: CloudSession) {
   const router = useRouter();
   const [books, setBooks] = useState<LibraryItem[]>();
   const [error, setError] = useState('');
+  const [listError, setListError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let current = true;
     listBooks(client).then(items => { if (current) setBooks(items); }, problem => {
-      if (current) setError(problem.message);
+      if (current) setListError(problem.message);
     });
     return () => { current = false; };
-  }, [client]);
+  }, [client, loadAttempt]);
 
   async function act(task: () => Promise<void>) {
     setBusy(true);
@@ -41,6 +43,7 @@ function Library({ client, user }: CloudSession) {
     void act(async () => {
       await deleteBook(client, user.id, book.id, book.revision);
       setBooks(await listBooks(client));
+      setListError('');
     });
   }
 
@@ -57,8 +60,15 @@ function Library({ client, user }: CloudSession) {
       </div>
     </header>
     {error && <p className="cloud-error" role="alert">{error}</p>}
+    {listError && <div className="cloud-error">
+      <p role="alert">{listError}</p>
+      <button type="button" className="cloud-button" disabled={busy} onClick={() => {
+        setListError('');
+        setLoadAttempt(attempt => attempt + 1);
+      }}>一覧を再読み込み</button>
+    </div>}
     {busy && <p role="status">処理中…</p>}
-    {!books && !error && <p role="status">冊子を読み込んでいます…</p>}
+    {!books && !listError && <p role="status">冊子を読み込んでいます…</p>}
     {books?.length === 0 && <p>保存済みの冊子はありません。「冊子を作る」から始められます。</p>}
     <ul className="cloud-library">
       {books?.map(book => <li key={book.id}>

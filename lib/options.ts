@@ -3,11 +3,14 @@ import { pageCounts } from './geometry';
 import { modeSchema, themeIdSchema, themes } from './templates';
 
 const fraction = z.coerce.number().min(0).max(1);
+export const pdfFormatSchema = z.enum(['digital', 'booklet', 'booklet-a5']);
+export type PdfFormat = z.infer<typeof pdfFormatSchema>;
+
 export const optionsSchema = z.object({
   theme: themeIdSchema.default('mono-simple'),
   count: z.coerce.number().refine(value => pageCounts.some(count => count === value)).transform(value => value as typeof pageCounts[number]).default(8),
   mode: modeSchema.optional(),
-  format: z.enum(['digital', 'booklet']).default('booklet'),
+  format: pdfFormatSchema.default('booklet'),
   fit: z.enum(['cover', 'contain']).optional(),
   focalX: fraction.default(.5), focalY: fraction.default(.5),
   zoom: z.coerce.number().min(1).max(3).default(1),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageCounts, type PageCount } from './geometry';
+import type { PdfFormat } from './options';
 import { catalog, modeSchema, themeIdSchema, type Slot } from './templates';
 
 export const maxPhotos = 50;
@@ -102,7 +103,7 @@ export function facingPages(number: number, count: number) {
   return [left, left + 1];
 }
 
-export type ExportFormat = 'digital' | 'booklet' | 'story' | 'web';
+export type ExportFormat = PdfFormat | 'story' | 'web';
 
 export function documentFilename(project: Project, format: ExportFormat) {
   const slug = project.title.normalize('NFKC').toLowerCase().match(/[\p{Letter}\p{Number}]+/gu)?.join('-').slice(0, 45) || 'local';

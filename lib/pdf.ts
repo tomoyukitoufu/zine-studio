@@ -1,6 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import { readFile } from 'node:fs/promises';
-import { PDFDocument, grayscale, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
+import { PDFDocument, concatTransformationMatrix, grayscale, popGraphicsState, pushGraphicsState, rgb,
+  type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import { bottom, impose, pageSize, pt } from './geometry';
 import { type Options } from './options';
 import { luminance, normalizePhoto, preparePhoto } from './photo';
@@ -29,7 +30,7 @@ function rect(offset: number, box: Rect) {
   return { x: pt(offset + box.x), y: bottom(box.y, box.h), width: pt(box.w), height: pt(box.h) };
 }
 
-function diagnostics(page: PDFPage, offset: number, number: number, total: number, font: PDFFont) {
+function diagnostics(page: PDFPage, offset: number, number: number, total: number, font: PDFFont, scale: number) {
   const badge = (label: string, x: number, y: number) => {
     const width = font.widthOfTextAtSize(label, 7) / pt(1) + 3;
     page.drawRectangle({ ...rect(offset, { x, y, w: width, h: 5 }), color: white });
@@ -48,9 +49,9 @@ function diagnostics(page: PDFPage, offset: number, number: number, total: numbe
   }
   badge(markers.ruler, 8, 126);
   page.drawLine({ start: { x: pt(offset + 9), y: bottom(135, 0) },
-    end: { x: pt(offset + 59), y: bottom(135, 0) }, thickness: .45, color: black });
+    end: { x: pt(offset + 9 + 50 / scale), y: bottom(135, 0) }, thickness: .45, color: black });
   for (let i = 0; i <= 50; i += 5) {
-    const x = pt(offset + 9 + i);
+    const x = pt(offset + 9 + i / scale);
     page.drawLine({ start: { x, y: bottom(135, 0) }, end: { x, y: bottom(i % 10 === 0 ? 132 : 133, 0) },
       thickness: .45, color: black });
   }
@@ -105,8 +106,12 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
   }
   pdf.registerFontkit(fontkit);
 
-  const sides = render?.previewSides ?? (options.format === 'booklet' ? impose(options.count)
-    : Array.from({ length: options.count }, (_, index) => [index + 1]));
+  const sides = render?.previewSides ?? (options.format === 'digital'
+    ? Array.from({ length: options.count }, (_, index) => [index + 1]) : impose(options.count));
+  const mini = options.format === 'booklet-a5';
+  const height = mini ? 148 : pageSize.height;
+  const panelWidth = mini ? 105 : pageSize.width;
+  const scale = Math.min(panelWidth / pageSize.width, height / pageSize.height);
   const selected = new Set(sides.flat());
   const sourcePages = render
     ? render.project.pages.map((page, index) => ({
@@ -190,7 +195,7 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
             source = decoded.photo;
           }
           if (!source) throw new Error('画像素材がありません。');
-          const box = await preparePhoto(source, slot.w, slot.h, crop, mono, brightness, contrast);
+          const box = await preparePhoto(source, slot.w, slot.h, crop, mono, brightness, contrast, scale);
           embedded = { box, image: await pdf.embedJpg(box.bytes) };
           imageCache.set(key, embedded);
         }
@@ -212,14 +217,18 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
   if (render && !render.previewSides && (errors.length || (warnings.size && !render.acceptWarnings))) {
     return { bytes: new Uint8Array(), warnings: [...warnings], errors };
   }
+  const background = mono ? white : ink(theme.palette.background, false);
+  const inset = (panelWidth - pageSize.width * scale) / 2;
   for (const side of sides) {
-    const page = pdf.addPage([pt(pageSize.width * side.length), pt(pageSize.height)]);
+    const page = pdf.addPage([pt(panelWidth * side.length), pt(height)]);
     side.forEach((number, column) => {
-      const offset = column * pageSize.width;
-      page.drawRectangle({ ...rect(offset, { x: 0, y: 0, w: pageSize.width, h: pageSize.height }),
-        color: mono ? white : ink(theme.palette.background, false) });
+      page.drawRectangle({ x: pt(column * panelWidth), y: 0, width: pt(panelWidth), height: pt(height), color: background });
+      if (mini) page.pushOperators(pushGraphicsState(), concatTransformationMatrix(scale, 0, 0, scale,
+        pt(column * panelWidth + inset), 0));
+      const offset = mini ? 0 : column * panelWidth;
       model.get(number)!.forEach(draw => draw(page, offset));
-      if (!render) diagnostics(page, offset, number, options.count, fonts.get('Noto Sans JP')!);
+      if (!render) diagnostics(page, offset, number, options.count, fonts.get('Noto Sans JP')!, scale);
+      if (mini) page.pushOperators(popGraphicsState());
     });
   }
   const bytes = await pdf.save();

@@ -28,15 +28,15 @@ export async function normalizePhoto(source: Buffer) {
 export type Photo = Awaited<ReturnType<typeof normalizePhoto>>;
 
 export async function preparePhoto(photo: Photo, w: number, h: number, crop: Crop,
-  mono: boolean, brightness: number, contrast: number) {
+  mono: boolean, brightness: number, contrast: number, printScale = 1) {
   const { width, height } = photo.info;
   const p = photoPlacement(width, height, w, h, crop);
   const left = Math.min(width - 1, Math.round(p.left));
   const top = Math.min(height - 1, Math.round(p.top));
   const clippedW = Math.max(1, Math.min(width - left, Math.round(p.width)));
   const clippedH = Math.max(1, Math.min(height - top, Math.round(p.height)));
-  const outW = Math.max(1, Math.round(p.w * 300 / 25.4));
-  const outH = Math.max(1, Math.round(p.h * 300 / 25.4));
+  const outW = Math.max(1, Math.round(p.w * printScale * 300 / 25.4));
+  const outH = Math.max(1, Math.round(p.h * printScale * 300 / 25.4));
   let image = sharp(photo.data, { raw: { width, height, channels: 3 } })
     .extract({ left, top, width: clippedW, height: clippedH });
   if (clippedW > outW || clippedH > outH) {
@@ -47,5 +47,5 @@ export async function preparePhoto(photo: Photo, w: number, h: number, crop: Cro
     grayscale(data, brightness, contrast);
     image = sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).toColourspace('b-w');
   }
-  return { ...p, bytes: await image.jpeg({ quality: 85, chromaSubsampling: '4:4:4' }).toBuffer() };
+  return { ...p, ppi: p.ppi / printScale, bytes: await image.jpeg({ quality: 85, chromaSubsampling: '4:4:4' }).toBuffer() };
 }

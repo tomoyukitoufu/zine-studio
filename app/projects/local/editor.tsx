@@ -218,7 +218,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
       const numbers = kind === 'export' ? project.pages.map((_, index) => index + 1)
         : kind === 'imposed' ? sides[side] : kind === 'spread' ? facingPages(index + 1, count) : [index + 1];
       const imageFormat = kind === 'export' && (format === 'story' || format === 'web') ? format : undefined;
-      const pdfFormat = format === 'booklet' ? 'booklet' : 'digital';
+      const pdfFormat = format === 'story' || format === 'web' ? 'digital' : format;
       const input = { project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings };
       const photos = assetIds(selected, numbers);
       let response: Response;
@@ -294,6 +294,8 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const price = unit ?? (project.mode === 'mono' ? 10 : 50);
   const output = result?.view === 'export' ? result : undefined;
   const isEdition = format === 'story' || format === 'web';
+  const isBooklet = format === 'booklet' || format === 'booklet-a5';
+  const printPaper = format === 'booklet-a5' ? 'A5' : 'A4';
 
   return <main className="zine-editor">
     <header className="editor-header">
@@ -409,7 +411,9 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
             <label>形式<select value={format} onChange={event => {
               setFormat(event.target.value as ExportFormat); clearResult();
             }}>
-              <option value="booklet">印刷用PDF · A4横</option><option value="digital">閲覧用PDF · A5相当</option>
+              <option value="booklet">印刷用PDF · A4横（仕上がりA5相当）</option>
+              <option value="booklet-a5">印刷用PDF · A5横（仕上がりA6）</option>
+              <option value="digital">閲覧用PDF · A5相当</option>
               <option value="story">Instagram Stories · 縦長PNG</option><option value="web">Web雑誌 · 見開きHTML</option>
             </select></label>
             <label>出力色<select value={project.mode} onChange={event => {
@@ -425,9 +429,9 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
               <label>コントラスト<input type="range" min=".5" max="1.5" step=".01" value={project.contrast}
                 onChange={event => update({ ...project, contrast: Number(event.target.value) })} /></label>
             </details>}
-            {format === 'booklet' && <details>
+            {isBooklet && <details>
               <summary>印刷設定と概算費用</summary>
-              <p>{count / 2}面・両面用紙{count / 4}枚。A4横、通常の両面、短辺とじを第一候補にしてください。</p>
+              <p>{count / 2}面・両面用紙{count / 4}枚。{printPaper}横、実際のサイズ（100%）で、通常の両面印刷・短辺とじを選びます。</p>
               <label>1面の単価（円）<input type="number" min="0" value={price} onChange={event =>
                 setUnit(Math.max(0, Number(event.target.value)))} /></label>
               <label>部数<input type="number" min="1" value={copies} onChange={event =>

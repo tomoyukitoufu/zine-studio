@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { impose, pageCounts, type PageCount } from '../../lib/geometry';
+import type { PdfFormat } from '../../lib/options';
 import type { PrintMode, Theme } from '../../lib/templates';
 
 type ThemeChoice = Pick<Theme, 'id' | 'name' | 'defaultPrintMode' | 'palette'>;
@@ -11,12 +12,13 @@ export function Prototype({ themes }: { themes: ThemeChoice[] }) {
   const [theme, setTheme] = useState<Theme['id']>('mono-simple');
   const [mode, setMode] = useState<PrintMode>('mono');
   const [count, setCount] = useState<PageCount>(8);
-  const [format, setFormat] = useState<'digital' | 'booklet'>('booklet');
+  const [format, setFormat] = useState<PdfFormat>('booklet');
   const [hasPhoto, setHasPhoto] = useState(false);
   const [fit, setFit] = useState('cover');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result>();
+  const printPaper = format === 'booklet-a5' ? 'A5横（仕上がりA6）' : 'A4横（仕上がりA5相当）';
 
   useEffect(() => () => {
     if (result) URL.revokeObjectURL(result.url);
@@ -75,7 +77,9 @@ export function Prototype({ themes }: { themes: ThemeChoice[] }) {
           </div>
           <label>PDF形式
             <select name="format" value={format} onChange={event => setFormat(event.target.value as typeof format)}>
-              <option value="booklet">印刷用 · A4横</option><option value="digital">閲覧用 · A5相当</option>
+              <option value="booklet">印刷用 · A4横（仕上がりA5相当）</option>
+              <option value="booklet-a5">印刷用 · A5横（仕上がりA6）</option>
+              <option value="digital">閲覧用 · A5相当</option>
             </select>
           </label>
           <label>表紙の写真（任意）
@@ -105,10 +109,10 @@ export function Prototype({ themes }: { themes: ThemeChoice[] }) {
       <section className="panel min-w-0" aria-labelledby="preview-heading" aria-busy={busy}>
         <div className="preview-header">
           <div><h2 id="preview-heading">PDFプレビュー</h2>
-            <p>{format === 'booklet' ? `A4横 · ${count / 2}面 · 用紙${count / 4}枚` : `A5相当 · ${count}ページ`}</p></div>
+            <p>{format === 'digital' ? `A5相当 · ${count}ページ` : `${printPaper} · ${count / 2}面 · 用紙${count / 4}枚`}</p></div>
           {result && <a className="download" href={result.url} download={result.name}>ダウンロード</a>}
         </div>
-        {format === 'booklet' && <ol className="sides" aria-label="選択中の面付け順">
+        {format !== 'digital' && <ol className="sides" aria-label="選択中の面付け順">
           {impose(count).map(([left, right], index) => <li key={left} aria-label={`面${index + 1}、左${left}、右${right}`}>
             <span>{left}</span><span>{right}</span>
           </li>)}

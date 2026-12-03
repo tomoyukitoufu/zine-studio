@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { readBook } from '../../../lib/cloud-project';
 import { impose } from '../../../lib/geometry';
 import { hosted } from '../../../lib/hosted';
-import { optionsSchema } from '../../../lib/options';
+import { optionsSchema, pdfFormatSchema } from '../../../lib/options';
 import { generatePdf, type ProjectRender } from '../../../lib/pdf';
 import { pdfStream, pdfStreamType } from '../../../lib/pdf-response';
 import { assetIds, facingPages, maxPhotoBytes, maxPhotos, projectSchema } from '../../../lib/project';
@@ -14,7 +14,7 @@ export const maxDuration = 60;
 
 const inputSchema = z.object({
   project: projectSchema,
-  format: z.enum(['digital', 'booklet']),
+  format: pdfFormatSchema,
   view: z.enum(['export', 'single', 'spread', 'imposed']),
   page: z.number().int().min(1).max(24),
   side: z.number().int().min(0).max(11),

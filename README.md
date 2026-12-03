@@ -27,11 +27,12 @@ npm run dev
 ```sh
 npm run pdf
 npm run pdf -- 8 booklet color magazine
+npm run pdf -- 8 booklet-a5 mono mono-simple
 npm run pdf -- 8 digital mono mono-simple
 npm run pdf -- 12 booklet mono mono-simple
 ```
 
-引数は順にページ数、形式（`digital` / `booklet`）、色（`mono` / `color`）、テーマID、出力ディレクトリです。出力先の既定値は `out/` です。8ページの印刷用PDFはA4横4面、両面用紙2枚。閲覧用PDFは148.5×210 mmの8ページです。
+引数は順にページ数、形式（`digital` / `booklet` / `booklet-a5`）、色（`mono` / `color`）、テーマID、出力ディレクトリです。出力先の既定値は `out/` です。8ページの印刷用PDFはA4横またはA5横の4面で、両面用紙2枚を使います。閲覧用PDFは148.5×210 mmの8ページです。
 
 ## 印刷検証
 
@@ -42,6 +43,8 @@ A4横、通常の両面、短辺とじを第一候補に、可能なら倍率100
 - 5ページの11段階グレー、日英の文字、縦横の写真、カラー版の色
 
 店舗、機種、印刷方法、倍率、両面方向、料金と製本結果は [TEST_PLAN.md](TEST_PLAN.md) の項目に沿って記録します。
+
+小冊子を作る場合は、編集画面の「書き出し」で「印刷用PDF · A5横（仕上がりA6）」を選びます。プリンターでA5横・倍率100%・両面短辺とじを選び、中央で折ると105×148 mmになります。
 
 ## 開発チェック
 

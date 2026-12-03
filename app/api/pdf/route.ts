@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
   const options = optionsSchema.safeParse(Object.fromEntries(form));
   if (!options.success) {
-    return NextResponse.json({ error: 'ページ数、テーマ、色または画像設定を確認してください。' }, { status: 400 });
+    return NextResponse.json({ error: 'ページ数、PDF形式、テーマ、色または画像設定を確認してください。' }, { status: 400 });
   }
   const photo = form.get('photo');
   if (photo instanceof File && photo.size > maxBytes) {

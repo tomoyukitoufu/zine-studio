@@ -4,6 +4,7 @@ import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream } from
 import sharp from 'sharp';
 import { POST } from '../app/api/project-pdf/route';
 import { pt } from './geometry';
+import type { PdfFormat } from './options';
 import { createProject, facingPages, projectSchema, type Project } from './project';
 
 function document() {
@@ -25,7 +26,7 @@ const smallPhoto = sharp({
   create: { width: 100, height: 80, channels: 3, background: '#336699' },
 }).png().toBuffer();
 
-async function request(project: Project, format: 'digital' | 'booklet', view = 'export', acceptWarnings = false) {
+async function request(project: Project, format: PdfFormat, view = 'export', acceptWarnings = false) {
   const form = new FormData();
   form.set('input', JSON.stringify({ project, format, view, page: 1, side: 0, acceptWarnings }));
   form.set('asset-1', new File([new Uint8Array(await smallPhoto)], 'photo.png', { type: 'image/png' }));
@@ -139,4 +140,28 @@ test('cover subtitle has an independent size in the preview and both PDF formats
   delete cover.content.title;
   project.title = '夏の記録\nAn Early Summer Walk';
   assert.deepEqual(await coverSizes('digital', 'single'), [26, 26]);
+});
+
+test('A5 booklet matches its imposed preview and uses the folded size for image warnings', async () => {
+  const project = document();
+  const [booklet, preview, folded] = await Promise.all([
+    request(project, 'booklet-a5', 'export', true),
+    request(project, 'booklet-a5', 'imposed'),
+    request(project, 'booklet-a5', 'single'),
+  ]);
+  const pdfs = await Promise.all([booklet, preview, folded].map(result => {
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.pdf);
+    return PDFDocument.load(Buffer.from(result.pdf, 'base64'));
+  }));
+  assert.deepEqual(pdfs.map(pdf => pdf.getPageCount()), [4, 1, 1]);
+  for (const pdf of pdfs.slice(0, 2)) {
+    for (const page of pdf.getPages()) assert.deepEqual(page.getSize(), { width: pt(210), height: pt(148) });
+  }
+  assert.deepEqual(pdfs[2].getPage(0).getSize(), { width: pt(105), height: pt(148) });
+
+  const standard = await request(project, 'booklet', 'single');
+  const ppi = (warning: string) => Number(warning.match(/（(\d+) ppi/u)?.[1]);
+  assert.ok(Math.abs(ppi(folded.warnings[0]) - ppi(standard.warnings[0]) * 210 / 148) <= 1);
 });

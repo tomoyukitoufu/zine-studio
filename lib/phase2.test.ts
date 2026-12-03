@@ -26,14 +26,26 @@ const smallPhoto = sharp({
   create: { width: 100, height: 80, channels: 3, background: '#336699' },
 }).png().toBuffer();
 
-async function request(project: Project, format: PdfFormat, view = 'export', acceptWarnings = false) {
+async function request(project: Project, format: PdfFormat, view = 'export', acceptWarnings = false,
+  settings: { showPageNumbers?: boolean; page?: number } = {}) {
   const form = new FormData();
-  form.set('input', JSON.stringify({ project, format, view, page: 1, side: 0, acceptWarnings }));
+  form.set('input', JSON.stringify({ project, format, view, page: 1, side: 0, acceptWarnings, ...settings }));
   form.set('asset-1', new File([new Uint8Array(await smallPhoto)], 'photo.png', { type: 'image/png' }));
   const response = await POST(new Request('http://localhost/api/project-pdf', { method: 'POST', body: form }));
   return { status: response.status, ...await response.json() } as {
     status: number; pdf: string | null; warnings: string[]; errors: string[]; error?: string;
   };
+}
+
+function fontSizes(pdf: PDFDocument, pageIndex: number) {
+  const contents = pdf.getPage(pageIndex).node.Contents();
+  assert.ok(contents instanceof PDFArray);
+  const operators = contents.asArray().map(ref => {
+    const stream = pdf.context.lookup(ref);
+    assert.ok(stream instanceof PDFRawStream);
+    return Buffer.from(decodePDFRawStream(stream).decode()).toString('ascii');
+  }).join('\n');
+  return Array.from(operators.matchAll(/\/(?:[^\s]+) (\d+(?:\.\d+)?) Tf/g), match => Number(match[1]));
 }
 
 test('project validates roles and keeps facing pages aligned at covers', () => {
@@ -119,15 +131,7 @@ test('cover subtitle has an independent size in the preview and both PDF formats
     assert.deepEqual(result.errors, []);
     assert.ok(result.pdf);
     const pdf = await PDFDocument.load(Buffer.from(result.pdf, 'base64'));
-    const page = pdf.getPage(0);
-    const contents = page.node.Contents();
-    assert.ok(contents instanceof PDFArray);
-    const operators = contents.asArray().map(ref => {
-      const stream = pdf.context.lookup(ref);
-      assert.ok(stream instanceof PDFRawStream);
-      return Buffer.from(decodePDFRawStream(stream).decode()).toString('ascii');
-    }).join('\n');
-    return Array.from(operators.matchAll(/\/(?:[^\s]+) (\d+(?:\.\d+)?) Tf/g), match => Number(match[1]));
+    return fontSizes(pdf, 0);
   }
 
   assert.deepEqual(await coverSizes('digital', 'single'), [26, 12]);
@@ -140,6 +144,25 @@ test('cover subtitle has an independent size in the preview and both PDF formats
   delete cover.content.title;
   project.title = '夏の記録\nAn Early Summer Walk';
   assert.deepEqual(await coverSizes('digital', 'single'), [26, 26]);
+});
+
+test('body page numbers are on by default and can be removed from previews and print exports', async () => {
+  const project = document();
+  const results = await Promise.all([
+    request(project, 'digital', 'single', false, { page: 3 }),
+    request(project, 'digital', 'single', false, { page: 3, showPageNumbers: false }),
+    request(project, 'booklet-a5', 'export', true, { showPageNumbers: false }),
+  ]);
+  const [defaultPreview, hiddenPreview, hiddenBooklet] = await Promise.all(results.map(result => {
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.pdf);
+    return PDFDocument.load(Buffer.from(result.pdf, 'base64'));
+  }));
+  assert.deepEqual(fontSizes(defaultPreview, 0), [10, 10, 8]);
+  assert.deepEqual(fontSizes(hiddenPreview, 0), [10, 10]);
+  assert.equal(hiddenBooklet.getPageCount(), 4);
+  assert.ok(hiddenBooklet.getPages().every((_, index) => !fontSizes(hiddenBooklet, index).includes(8)));
 });
 
 test('A5 booklet matches its imposed preview and uses the folded size for image warnings', async () => {

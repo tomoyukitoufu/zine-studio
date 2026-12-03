@@ -4,7 +4,7 @@
 .editor-header > div { min-width: 0; max-width: 100%; }
 .editor-header p { overflow-wrap: anywhere; }
 .muted { color: #57594e; font-weight: 400; }
-.editor-settings { margin: 1rem 0 1.2rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; min-width: 0; }
+.editor-settings { margin: 1rem 0 1.2rem; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; min-width: 0; }
 .editor-settings legend { margin-bottom: .45rem; }
 .editor-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(245px, 300px); align-items: start; gap: 1rem; }
 .editor-card { background: #faf9f5; border: 1px solid #dcd9d1; border-radius: .6rem; padding: 1rem; min-width: 0; }
@@ -20,6 +20,7 @@
 .zine-editor textarea { resize: vertical; }
 .zine-editor .check { display: flex; align-items: center; gap: .45rem; font-weight: 500; }
 .zine-editor input[type=checkbox] { accent-color: #304d40; }
+.editor-number-toggle { align-self: end; min-height: 2.65rem; }
 .zine-editor button, .editor-download { border: 1px solid #a7aa9b; border-radius: .4rem; padding: .42rem .6rem; cursor: pointer; }
 .zine-editor button:disabled { cursor: default; }
 .zine-editor .editor-primary, .editor-download { background: #304d40; color: #fff; border-color: #304d40; font-weight: 650; }
@@ -47,8 +48,21 @@
 .asset-line img { width: 3rem; height: 2.4rem; object-fit: contain; background: white; border: 1px solid #dbd9d0; }
 .asset-line span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .asset-line small { display: block; }
+.editor-photo-strip { margin: 0 0 1rem; }
+.editor-photo-strip legend { padding: 0 .3rem; }
+.editor-photo-strip > label { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; }
+.editor-photo-strip > label select { width: auto; margin: 0; }
+.editor-photo-strip ul { display: flex; gap: .5rem; overflow-x: auto; margin-top: .55rem; padding: .2rem .2rem .5rem; }
+.editor-photo-strip li { flex: 0 0 6.25rem; min-width: 0; }
+.editor-photo-strip button, .editor-photo-card {
+  display: grid; gap: .25rem; width: 100%; min-height: 5.35rem; padding: .35rem; text-align: left;
+}
+.editor-photo-strip button[aria-pressed="true"] { background: #dce7de; border-color: #304d40; }
+.editor-photo-strip img { width: 100%; height: 3.5rem; object-fit: contain; background: #fff; }
+.editor-photo-strip span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
 .zine-editor footer { color: #55594e; margin-top: 1rem; font-size: .875rem; }
 @media (max-width: 1080px) {
+  .editor-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .editor-grid { grid-template-columns: 9.5rem minmax(0, 1fr); }
   .editor-details { grid-column: 2; }
 }

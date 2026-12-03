@@ -7,7 +7,7 @@ import { assetIds, createPage, createProject, documentFilename, facingPages, max
   pageLayout, slotText, type ExportFormat, type Project, type SlotContent } from '../../../lib/project';
 import { readPdfStream } from '../../../lib/pdf-response';
 import { catalog, themes, type Slot } from '../../../lib/templates';
-import { AssetThumbnail, ImageSlot, TextSlot, type Asset } from './fields';
+import { assignPhoto, AssetThumbnail, ImageSlot, slotName, TextSlot, type Asset } from './fields';
 import { EditionPreview, type EditionMedia } from './edition-preview';
 
 type View = 'single' | 'spread' | 'imposed';
@@ -40,6 +40,8 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const [view, setView] = useState<View>('single');
   const [side, setSide] = useState(0);
   const [format, setFormat] = useState<ExportFormat>('booklet');
+  const [showPageNumbers, setShowPageNumbers] = useState(true);
+  const [photoSlotId, setPhotoSlotId] = useState('');
   const [compareColor, setCompareColor] = useState(false);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -58,6 +60,9 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
   const index = Math.max(0, project.pages.findIndex(page => page.id === activeId));
   const page = project.pages[index];
   const layout = pageLayout(page);
+  const photoSlots = layout.slots.filter(slot => slot.kind === 'image');
+  const photoSlot = photoSlots.find(slot => slot.id === photoSlotId) ?? photoSlots[0];
+  const placedPhoto = photoSlot && page.content[photoSlot.id];
   const theme = themes.find(theme => theme.id === project.theme)!;
   const sides = impose(count);
 
@@ -219,7 +224,7 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
         : kind === 'imposed' ? sides[side] : kind === 'spread' ? facingPages(index + 1, count) : [index + 1];
       const imageFormat = kind === 'export' && (format === 'story' || format === 'web') ? format : undefined;
       const pdfFormat = format === 'story' || format === 'web' ? 'digital' : format;
-      const input = { project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings };
+      const input = { project: selected, format: pdfFormat, view: kind, page: index + 1, side, acceptWarnings, showPageNumbers };
       const photos = assetIds(selected, numbers);
       let response: Response;
       let bytes: Uint8Array<ArrayBuffer>;
@@ -330,6 +335,8 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
       <label>ページ数<select value={count} onChange={event => changeCount(Number(event.target.value) as PageCount)}>
         {pageCounts.map(value => <option key={value} value={value}>{value}ページ</option>)}
       </select></label>
+      <label className="check editor-number-toggle"><input type="checkbox" checked={showPageNumbers}
+        onChange={event => { setShowPageNumbers(event.target.checked); clearResult(); }} />ページ番号を入れる</label>
       <label>著者<input value={project.author} maxLength={120}
         onChange={event => update({ ...project, author: event.target.value })} /></label>
       <label>発行日<input type="date" value={project.publishedOn}
@@ -339,6 +346,33 @@ export function Editor({ cloud }: { cloud?: CloudDraft }) {
         <option value="ja">日本語</option><option value="en">English</option>
       </select></label>
     </fieldset>
+
+    {assets.length > 0 && <fieldset className="editor-card editor-photo-strip" disabled={disabled}>
+      <legend>写真素材（{assets.length}枚）</legend>
+      {photoSlot ? <label>{index + 1}ページ目の配置先
+        <select value={photoSlot.id} onChange={event => setPhotoSlotId(event.target.value)}>
+          {photoSlots.map(slot => <option key={slot.id} value={slot.id}>{slotName(slot.id)}</option>)}
+        </select>
+      </label> : <p className="muted">このページには写真を配置する枠がありません。</p>}
+      <ul aria-label="アップロード済みの写真">
+        {assets.map(asset => <li key={asset.id}>
+          {photoSlot ? <button type="button" title={asset.name}
+            aria-pressed={placedPhoto?.kind === 'image' && placedPhoto.assetId === asset.id}
+            onClick={() => {
+              if (placedPhoto?.kind !== 'image' || placedPhoto.assetId !== asset.id) {
+                editSlot(photoSlot.id, assignPhoto(photoSlot, placedPhoto, asset.id));
+              }
+              setMobilePanel('details');
+            }}>
+            <AssetThumbnail asset={asset} />
+            <span>{asset.name}</span>
+          </button> : <div className="editor-photo-card" title={asset.name}>
+            <AssetThumbnail asset={asset} />
+            <span>{asset.name}</span>
+          </div>}
+        </li>)}
+      </ul>
+    </fieldset>}
 
     <nav className="editor-mobile-nav" aria-label="編集画面の切り替え">
       {mobilePanels.map(([panel, label]) => <button key={panel} type="button"

@@ -91,6 +91,7 @@ export type ProjectRender = {
   readAsset: (id: string) => Promise<Buffer | undefined>;
   previewSides?: number[][];
   acceptWarnings?: boolean;
+  showPageNumbers?: boolean;
 };
 
 const normalizeCopy = (value: string) => value.normalize('NFC').replace(/\t/gu, ' ');
@@ -113,6 +114,7 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
   const panelWidth = mini ? 105 : pageSize.width;
   const scale = Math.min(panelWidth / pageSize.width, height / pageSize.height);
   const selected = new Set(sides.flat());
+  const showPageNumbers = render?.showPageNumbers ?? true;
   const sourcePages = render
     ? render.project.pages.map((page, index) => ({
       number: index + 1, layout: pageLayout(page), page,
@@ -120,7 +122,8 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
     : samplePages(options.count);
   const copy = render ? render.project.pages.flatMap((page, index) =>
     selected.has(index + 1) ? pageLayout(page).slots.flatMap(slot =>
-      slot.kind === 'text' ? [normalizeCopy(slotText(render.project, page, slot, index + 1))] : []) : []).join('\n') : undefined;
+      slot.kind === 'text' && (showPageNumbers || slot.style !== 'pageNumber')
+        ? [normalizeCopy(slotText(render.project, page, slot, index + 1))] : []) : []).join('\n') : undefined;
 
   const fonts = new Map<keyof typeof fontFiles, PDFFont>();
   for (const name of new Set(Object.values(theme.fonts))) fonts.set(name, await loadFont(pdf, name, copy));
@@ -142,6 +145,7 @@ export async function generatePdf(options: Options, upload?: Buffer, render?: Pr
     for (const slot of layout.slots) {
       try {
         if (slot.kind === 'text') {
+          if (!showPageNumbers && slot.style === 'pageNumber') continue;
           const value = text(slot);
           if (!value?.trim()) {
             if (slot.required) throw new Error('文章がありません。');

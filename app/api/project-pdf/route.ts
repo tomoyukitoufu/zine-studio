@@ -19,6 +19,7 @@ const inputSchema = z.object({
   page: z.number().int().min(1).max(24),
   side: z.number().int().min(0).max(11),
   acceptWarnings: z.boolean().default(false),
+  showPageNumbers: z.boolean().default(true),
 });
 const cloudSchema = inputSchema.extend({ projectId: z.uuid(), revision: z.number().int().positive() });
 const problem = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
 
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return problem('冊子の設定が無効です。ページ数や入力値を確認してください。', 400);
-  const { project, format, view, page, side, acceptWarnings } = parsed.data;
+  const { project, format, view, page, side, acceptWarnings, showPageNumbers } = parsed.data;
   const options = optionsSchema.parse({ ...project, count: project.pages.length, format });
   if (page > options.count || side >= options.count / 2) return problem('プレビュー位置が範囲外です。', 400);
   const previewSides = view === 'export' ? undefined
@@ -103,7 +104,9 @@ export async function POST(request: Request) {
       };
     }
 
-    const { bytes, warnings, errors } = await generatePdf(options, undefined, { project, previewSides, acceptWarnings, readAsset });
+    const { bytes, warnings, errors } = await generatePdf(options, undefined, {
+      project, previewSides, acceptWarnings, showPageNumbers, readAsset,
+    });
     const canExport = bytes.length && (view !== 'export' || !warnings.length || acceptWarnings);
     if (cloud) {
       return new Response(pdfStream(canExport ? bytes : new Uint8Array(), { warnings, errors }), {

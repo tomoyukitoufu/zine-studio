@@ -29,6 +29,11 @@ export function slotName(id: string) {
   return slotNames[id] ?? id.replace(/^photo/u, '写真 ');
 }
 
+export function assignPhoto(slot: Extract<Slot, { kind: 'image' }>, content: SlotContent | undefined, assetId: string) {
+  const crop = content?.kind === 'image' ? content.crop : { fit: slot.fit, focalX: .5, focalY: .5, zoom: 1 };
+  return { kind: 'image' as const, assetId, crop };
+}
+
 type ImageSlotProps = {
   slot: Extract<Slot, { kind: 'image' }>;
   content?: SlotContent;
@@ -44,7 +49,7 @@ export function ImageSlot({ slot, content, assets, onChange }: ImageSlotProps) {
     <legend>{slotName(slot.id)} {slot.required && <span className="muted">（必須）</span>}</legend>
     <label>使用する写真
       <select value={stored?.assetId ?? ''} onChange={event => onChange(event.target.value
-        ? { kind: 'image', assetId: event.target.value, crop } : undefined)}>
+        ? assignPhoto(slot, stored, event.target.value) : undefined)}>
         <option value="">選択してください</option>
         {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
       </select>
